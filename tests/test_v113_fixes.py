@@ -1,4 +1,4 @@
-"""v1.1.3：配置同步（AstrBot 插件配置为唯一来源）与事件池关键词保底检索。"""
+"""v1.1.3：配置同步（AstrBot 插件配置为唯一来源）与主线优先检索。"""
 from __future__ import annotations
 
 import asyncio
@@ -118,7 +118,7 @@ class TestV113Fixes(unittest.TestCase):
             self.assertNotIn("prod_platform_ids", keys)
             self.assertNotIn("persona_owner_ids", keys)
 
-    def test_search_guarantees_event_pool_keyword_hit(self):
+    def test_search_prioritizes_earliest_untriggered_mainline_hit(self):
         import numpy as np
         index_mod = importlib.import_module("mem_v113_pkg.core.setting_index")
 
@@ -142,6 +142,7 @@ class TestV113Fixes(unittest.TestCase):
         idx._db_generation = lambda: 1
 
         entries = []
+        # 21 分数更高，但主线优先规则应把编号更小且未触发的 07 排在最前。
         entries.append(
             {
                 "doc": {"id": "evt", "kind": "event_pool", "title": "固定主线"},
@@ -156,6 +157,22 @@ class TestV113Fixes(unittest.TestCase):
                     "event_status": "untriggered",
                 },
                 "vector": np.asarray([0.6, 0.8, 0.0], dtype=np.float32),
+            }
+        )
+        entries.append(
+            {
+                "doc": {"id": "evt", "kind": "event_pool", "title": "固定主线"},
+                "chunk": {
+                    "doc_id": "evt",
+                    "doc_kind": "event_pool",
+                    "chunk_index": 2,
+                    "heading": "07｜原学校家长会、第一次进训诫室与转学决定",
+                    "text": "第一次进训诫室主线正文",
+                    "observable_cues": "",
+                    "knowledge_status": "known",
+                    "event_status": "untriggered",
+                },
+                "vector": np.asarray([0.2, 0.0, 0.9798], dtype=np.float32),
             }
         )
         for i in range(6):
@@ -179,8 +196,9 @@ class TestV113Fixes(unittest.TestCase):
         result = asyncio.run(idx.search("训诫室", top_k=6))
         self.assertEqual(result.status, "ok")
         self.assertEqual(len(result.items), 6)
-        self.assertTrue(any(it.doc_kind == "event_pool" for it in result.items))
-        self.assertIn("训诫室事件正文", [it.text for it in result.items if it.doc_kind == "event_pool"])
+        self.assertEqual(result.items[0].doc_kind, "event_pool")
+        self.assertTrue(result.items[0].heading.startswith("07｜"))
+        self.assertIn("第一次进训诫室主线正文", result.items[0].text)
 
     def test_search_reserves_diary_slot_when_relevant(self):
         import numpy as np

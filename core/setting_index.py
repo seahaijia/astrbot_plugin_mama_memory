@@ -1811,6 +1811,24 @@ class SettingIndex:
             )
 
         scored.sort(key=lambda item: item.score, reverse=True)
+
+        # 主线优先：不再做事件池保底替换；在已经通过相关性门槛/关键词命中的
+        # 片段里，把“编号最小的未触发固定主线事件”的所有片段排到最前。
+        mainline_hits: list[tuple[int, SettingItem]] = []
+        for item in scored:
+            if str(item.doc_kind or "") != "event_pool":
+                continue
+            if str(item.event_status or "") not in EVENT_INJECTABLE_STATUSES:
+                continue
+            seq = self.event_seq_num(item.heading or "", item.text or "")
+            if seq is not None:
+                mainline_hits.append((seq, item))
+        if mainline_hits:
+            min_seq = min(seq for seq, _item in mainline_hits)
+            priority = [item for seq, item in mainline_hits if seq == min_seq]
+            priority_ids = {id(item) for item in priority}
+            scored = priority + [item for item in scored if id(item) not in priority_ids]
+
         candidates = scored[: max(top_k * 4, 12)]
         selected: list[SettingItem] = []
         seen_hash: set[str] = set()
@@ -1833,36 +1851,6 @@ class SettingIndex:
             if item.doc_kind == "diary":
                 diary_selected += 1
             if len(selected) >= top_k:
-                break
-
-        # v1.1.3：事件池保底。固定主线片段在语义分上常输给世界观/家庭规则等
-        # 解释性设定，导致用户明确提到「训诫室」等事件关键词时，固定主线被
-        # top_k 截掉、模型看不到事件正文。若本轮关键词命中事件池片段但结果里
-        # 没有事件池片段，则用最高分的命中片段替换掉最低分的非事件片段。
-        if (
-            len(query) >= 2
-            and selected
-            and not any(self._is_plot_or_event_doc(it.doc_kind, it.doc_title) for it in selected)
-        ):
-            event_hits = [
-                it
-                for it in sorted(scored, key=lambda x: x.score, reverse=True)
-                if self._is_plot_or_event_doc(it.doc_kind, it.doc_title) and it.keyword >= 0.6
-            ]
-            for item in event_hits:
-                digest = content_hash(item.text)
-                if digest in seen_hash:
-                    continue
-                norm = normalize_text(item.text)
-                if norm and any(norm == old for old in seen_norm):
-                    continue
-                replaceable = [it for it in selected if not self._is_plot_or_event_doc(it.doc_kind, it.doc_title)]
-                if not replaceable:
-                    break
-                victim = min(replaceable, key=lambda it: it.score)
-                selected.remove(victim)
-                selected.append(item)
-                selected.sort(key=lambda it: it.score, reverse=True)
                 break
 
         # v1.1.3：日记保底。日记一旦通过相关性门槛，至少保留一个片段进入本轮
