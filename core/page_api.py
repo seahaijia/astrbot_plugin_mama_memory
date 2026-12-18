@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import json
-import logging
 from pathlib import Path
 from typing import Any
+from astrbot.api import logger
 
 from quart import request
 
@@ -33,7 +33,6 @@ from .setting_index import detect_event_pool_content
 from .textutil import now_iso
 
 PREFIX = f"/{PLUGIN_NAME}/page"
-_LOG = logging.getLogger(__name__)
 
 
 def ok(data: Any = None) -> dict[str, Any]:
@@ -121,12 +120,12 @@ class PageAPI:
             except asyncio.CancelledError:
                 raise
             except Exception as exc:  # noqa: BLE001
-                _LOG.warning("[SZW] 后台设定索引同步失败：%s", exc)
+                logger.warning("[SZW] 后台设定索引同步失败：%s", exc)
 
         try:
             asyncio.get_running_loop().create_task(runner())
         except RuntimeError:
-            _LOG.debug("[SZW] 无事件循环，跳过设定索引同步")
+            logger.debug("[SZW] 无事件循环，跳过设定索引同步")
 
     def register_routes(self, context) -> None:
         def reg(route: str, handler, methods: list[str], desc: str) -> None:
@@ -324,7 +323,7 @@ class PageAPI:
             self._auto_sync_scripts_from_docs("自动同步：更新导入")
             return ok({"document": doc, "update": result})
         except Exception as exc:  # noqa: BLE001
-            _LOG.warning("[SZW] 更新导入失败（doc=%s）：%s", doc_id or "-", exc)
+            logger.warning("[SZW] 更新导入失败（doc=%s）：%s", doc_id or "-", exc)
             return err(f"更新失败：{exc}")
 
     async def persona_versions(self):
@@ -380,7 +379,7 @@ class PageAPI:
                     from .diary import purge_diary_notes
                     purge_diary_notes(self.plugin.data_dir, doc_id)
                 except Exception:
-                    _LOG.warning("[SZW] 清理日记批注失败：%s", doc_id, exc_info=True)
+                    logger.warning("[SZW] 清理日记批注失败：%s", doc_id, exc_info=True)
             self._schedule_setting_sync(None)
             self._auto_sync_scripts_from_docs("自动同步：删除文档")
             return ok({"deleted": deleted})
@@ -435,12 +434,12 @@ class PageAPI:
         try:
             doc_p, doc_s = self._collect_sources_from_persona_docs()
         except Exception:  # noqa: BLE001
-            _LOG.warning("[SZW] 自动同步剧本：汇总文档失败", exc_info=True)
+            logger.warning("[SZW] 自动同步剧本：汇总文档失败", exc_info=True)
             return
         try:
             items = store.list_scripts() or []
         except Exception:  # noqa: BLE001
-            _LOG.warning("[SZW] 自动同步剧本：读取剧本列表失败", exc_info=True)
+            logger.warning("[SZW] 自动同步剧本：读取剧本列表失败", exc_info=True)
             return
         for item in items:
             sid = str(item.get("script_id") or "").strip()
@@ -460,7 +459,7 @@ class PageAPI:
                     note=note,
                 )
             except Exception:  # noqa: BLE001
-                _LOG.warning("[SZW] 自动同步剧本失败：%s", sid, exc_info=True)
+                logger.warning("[SZW] 自动同步剧本失败：%s", sid, exc_info=True)
 
     def _collect_sources_from_persona_docs(self) -> tuple[str, str]:
         if not self.persona:

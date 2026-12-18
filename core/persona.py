@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import hashlib
-import logging
 import uuid
 from pathlib import Path
 from typing import Any
+from astrbot.api import logger
 
 from .constants import (
     DOC_KIND_LABELS,
@@ -24,7 +24,6 @@ CORE_ID = "core_persona"
 # 不再创建或固定注入；旧数据库里的同名文档仅用于排除索引。
 ANCHOR_DOC_IDS: tuple[str, ...] = ()
 
-_LOG = logging.getLogger(__name__)
 
 # v0.4.1（E4）：超预算时每篇非硬性锚点至少保留的字符数，避免整篇被吃掉。
 MIN_ANCHOR_CHARS = 120
@@ -121,10 +120,10 @@ class PersonaStore:
                 changed.append(doc_id)
         except Exception as exc:  # noqa: BLE001
             # 标记修正只是让库与现实一致，失败绝不能拖垮插件启动。
-            _LOG.warning("[SZW] 内置文档索引标记修正失败（不影响启动）：%s", exc)
+            logger.warning("[SZW] 内置文档索引标记修正失败（不影响启动）：%s", exc)
             return changed
         if changed:
-            _LOG.info(
+            logger.info(
                 "[SZW] 内置文档索引标记已修正为不参与索引/检索：%s", ",".join(changed)
             )
         return changed
@@ -468,7 +467,7 @@ class PersonaStore:
         if not entries:
             return "", []
         if max_chars <= 0:
-            _LOG.warning(
+            logger.warning(
                 "[SZW] 固定注入预算为 %s，本轮未注入任何锚点：%s",
                 max_chars,
                 ",".join(doc["id"] for doc, _block in entries),
@@ -559,7 +558,7 @@ class PersonaStore:
         if len(text) > max_chars:
             text = truncate_text(text, max_chars)
 
-        _LOG.warning(
+        logger.warning(
             "[SZW] 固定注入预算不足（max=%s，需要 %s）：已截断 %s；明细 %s",
             max_chars,
             total,

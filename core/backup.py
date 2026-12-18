@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import logging
 import os
 import shutil
 import sqlite3
@@ -12,12 +11,12 @@ import zipfile
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
+from astrbot.api import logger
 
 from .db import Database
 from .paths import atomic_write_text
 from .textutil import now_iso
 
-logger = logging.getLogger(__name__)
 
 
 class BackupError(RuntimeError):

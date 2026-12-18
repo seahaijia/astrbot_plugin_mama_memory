@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-import logging
 from datetime import datetime
 from typing import Any
+from astrbot.api import logger
 
-_LOG = logging.getLogger(__name__)
 
 
 def diary_doc_id(script_id: str | None) -> str:
@@ -100,7 +99,7 @@ async def generate_diary_entry(
             if text:
                 return text
         except Exception:  # noqa: BLE001
-            _LOG.warning("[SZW] 日记生成调用模型失败，使用兜底摘要", exc_info=True)
+            logger.warning("[SZW] 日记生成调用模型失败，使用兜底摘要", exc_info=True)
     if context_text:
         return f"今天和伽伽聊了几句（{scene_hint or '日常'}）：{context_text[:100]}……"
     return "今天家里很安静，把手头的事情理顺了一遍。"

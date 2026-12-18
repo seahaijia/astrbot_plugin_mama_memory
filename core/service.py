@@ -10,13 +10,13 @@
 from __future__ import annotations
 
 import json
-import logging
 import re
 import sqlite3
 import threading
 import time
 import uuid
 from typing import Any
+from astrbot.api import logger
 
 from .candidate import CandidateError, CandidateStore
 from .constants import FIXED_INJECT_DOC_IDS, PLUGIN_VERSION, SCHEMA_VERSION
@@ -32,7 +32,6 @@ from .proposal import ProposalError, ProposalService
 from .script_store import ScriptError, compute_content_hash, is_complete, integrity_ok
 from .textutil import now_iso
 
-_LOG = logging.getLogger(__name__)
 _IDEM_RE = re.compile(r"^[A-Za-z0-9_:.\-]{1,64}$")
 _STATUSES = {"proposed", "applied", "rejected", "revoked"}
 _EVENT_TYPES = {"proposed", "applied", "rejected", "revoked"}
@@ -117,7 +116,7 @@ class MemoryService:
                     reason="身份配置缺失或不完整",
                 )
         except Exception:  # noqa: BLE001
-            _LOG.exception("[SZW] 身份配置读取失败")
+            logger.exception("[SZW] 身份配置读取失败")
             return None, envelope(
                 "UNAVAILABLE", reason_code="IDENTITY_CONFIG_ERROR", reason="身份配置读取失败"
             )
@@ -169,7 +168,7 @@ class MemoryService:
             )
             return None, exc.as_envelope()
         except Exception:  # noqa: BLE001
-            _LOG.exception("[SZW] 服务身份解析异常")
+            logger.exception("[SZW] 服务身份解析异常")
             return None, envelope(
                 "UNAVAILABLE", reason_code="IDENTITY_CONFIG_ERROR", reason="身份解析异常"
             )
@@ -220,7 +219,7 @@ class MemoryService:
                 detail=detail or {},
             )
         except Exception:  # noqa: BLE001
-            _LOG.warning("[SZW] 审计写入失败（不阻断主流程）", exc_info=True)
+            logger.warning("[SZW] 审计写入失败（不阻断主流程）", exc_info=True)
 
     @staticmethod
     def _error(exc: BaseException) -> dict[str, Any]:
@@ -230,7 +229,7 @@ class MemoryService:
             return exc.as_envelope()
         if isinstance(exc, sqlite3.OperationalError) and "locked" in str(exc).lower():
             return envelope("UNAVAILABLE", reason_code="DB_ERROR", reason="数据库忙")
-        _LOG.exception("[SZW] MemoryService 内部错误")
+        logger.exception("[SZW] MemoryService 内部错误")
         return envelope("UNAVAILABLE", reason_code="DB_ERROR", reason="服务内部错误")
 
     # ---------- 幂等 ----------
@@ -366,7 +365,7 @@ class MemoryService:
         try:
             items = store.list_scripts() or []
         except Exception:  # noqa: BLE001
-            _LOG.exception("[SZW] get_active_script 读取异常")
+            logger.exception("[SZW] get_active_script 读取异常")
             return envelope(
                 "SERVICE_UNAVAILABLE",
                 reason_code="SERVICE_UNAVAILABLE",
@@ -426,7 +425,7 @@ class MemoryService:
             code = exc.code or "SERVICE_UNAVAILABLE"
             return envelope(code, reason_code=code, reason=exc.message)
         except Exception:  # noqa: BLE001
-            _LOG.exception("[SZW] get_script 读取异常")
+            logger.exception("[SZW] get_script 读取异常")
             return envelope(
                 "SERVICE_UNAVAILABLE",
                 reason_code="SERVICE_UNAVAILABLE",
