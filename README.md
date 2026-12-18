@@ -6,6 +6,12 @@
 
 当前版本：`1.3.0`（插件标识更名为 `astrbot_plugin_mama_memory`；管理页统一视觉规范与线性 SVG 图标；保留 1.2.5 的 `_pending_event_checks` 清理，兼容 Story 1.3.0）。
 
+## 搭配使用
+
+- 本插件必须搭配 **妈妈的故事**（`astrbot_plugin_mama_story`）一起使用：https://github.com/seahaijia/astrbot_plugin_mama_story
+- 两个插件版本需保持一致，当前配套版本均为 **v1.3.0**。
+- 只安装本插件时，故事管理、滚动摘要与人设成长联动功能不可用；请把两个插件目录一起放入 AstrBot 的 `data/plugins/`。
+
 ### v1.3.0 更新说明（改名 + 管理页视觉统一）
 - **插件标识改名**：`astrbot_plugin_suzhiwan_memory` → `astrbot_plugin_mama_memory`；`metadata.yaml`、`__init__.py`、`core/constants.py`、API 路由前缀、测试与文档同步更新；不保留双名兼容。
 - **升级迁移**：把旧数据目录 `data/plugin_data/astrbot_plugin_suzhiwan_memory` 改名为 `data/plugin_data/astrbot_plugin_mama_memory`（或停服后复制），把旧配置 `data/config/astrbot_plugin_suzhiwan_memory_config.json` 复制为 `data/config/astrbot_plugin_mama_memory_config.json`，并移除旧插件目录，避免同一插件被加载两次。
@@ -29,12 +35,6 @@
 上一版 `0.4.7` 的三处维护（主动事件修复、记忆提取省 Token、记忆与现实时间解耦）保持有效：冷却配置 0 不再被改写，关闭主动事件后彻底不注入；自动提取默认关闭，默认最小间隔 600 秒、每小时最多 6 次、累计 5 条才组批调用；新建/更新记忆不再写入现实时间，旧库历史时间字段原样保留。
 
 它不依赖 LivingMemory、Tavern、外部云向量数据库，也不修改 AstrBot 核心源码。核心人格每轮强制注入；动态记忆先检索、再按「角色知情权限」过滤，最后才进入提示词。
-
-## 搭配使用
-
-- 本插件必须搭配 **妈妈的故事**（`astrbot_plugin_mama_story`）一起使用：https://github.com/seahaijia/astrbot_plugin_mama_story
-- 两个插件版本需保持一致，当前配套版本均为 **v1.3.0**。
-- 只安装本插件时，故事管理、滚动摘要与人设成长联动功能不可用；请把两个插件目录一起放入 AstrBot 的 `data/plugins/`。
 
 ## 1. 能力范围
 
