@@ -9,7 +9,7 @@ from __future__ import annotations
 PLUGIN_NAME = "astrbot_plugin_mama_memory"
 # 面向用户的显示名称（metadata.yaml display_name 与管理页面保持一致）。
 PLUGIN_DISPLAY_NAME = "妈妈专属记忆"
-PLUGIN_VERSION = "1.3.0"
+PLUGIN_VERSION = "1.3.1"
 # v1.2.4：日记属于第一人称前情回顾，单轮最多注入 2 条，避免当事当日记整篇回灌上下文。
 DIARY_RECALL_MAX_CHUNKS = 2
 # v0.4.8：memories 新增两列可空序号（create_seq / update_seq），属向后兼容的

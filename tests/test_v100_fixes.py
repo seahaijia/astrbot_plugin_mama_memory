@@ -12,7 +12,7 @@ from core.script_store import ScriptError, ScriptStore
 
 class TestV100(unittest.TestCase):
     def test_version_is_100(self):
-        self.assertEqual(PLUGIN_VERSION, "1.3.0")
+        self.assertEqual(PLUGIN_VERSION, "1.3.1")
 
     def test_single_active_script_and_delete(self):
         with tempfile.TemporaryDirectory() as tmp:

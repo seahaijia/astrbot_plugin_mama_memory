@@ -4,13 +4,18 @@
 
 > 插件显示名称为「妈妈专属记忆」；内部插件标识 `astrbot_plugin_mama_memory`（v1.3.0 起由 `astrbot_plugin_suzhiwan_memory` 更名）。数据目录、配置文件名与 API 路由前缀均随插件名变为 `astrbot_plugin_mama_memory`，升级时需迁移旧数据与配置并移除旧插件目录。
 
-当前版本：`1.3.0`（插件标识更名为 `astrbot_plugin_mama_memory`；管理页统一视觉规范与线性 SVG 图标；保留 1.2.5 的 `_pending_event_checks` 清理，兼容 Story 1.3.0）。
+当前版本：`1.3.1`（日志统一从 `astrbot.api` 导入；设定检索改为“编号最小的未触发主线优先”，移除旧事件池保底替换；保留 1.3.0 的改名与界面统一，兼容 Story 1.3.0 及以上）。
 
 ## 搭配使用
 
 - 本插件必须搭配 **妈妈的故事**（`astrbot_plugin_mama_story`）一起使用：https://github.com/seahaijia/astrbot_plugin_mama_story
-- 两个插件版本需保持一致，当前配套版本均为 **v1.3.0**。
+- 两个插件需配套安装；本版修复兼容 Story **v1.3.0 及以上**。
 - 只安装本插件时，故事管理、滚动摘要与人设成长联动功能不可用；请把两个插件目录一起放入 AstrBot 的 `data/plugins/`。
+
+### v1.3.1 更新说明
+- **日志规范**：全部日志记录器统一从 `astrbot.api` 导入 `logger`，不再使用内置 `logging`。
+- **主线优先检索**：取消旧的事件池保底替换；在通过相关性门槛/关键词命中的片段中，把编号最小的未触发固定主线事件片段排到最前（例如“训诫室”会优先命中 07 而非 21/22）。
+- 现有文档、数据库结构、事件状态机与配置项保持不变。
 
 ### v1.3.0 更新说明（改名 + 管理页视觉统一）
 - **插件标识改名**：`astrbot_plugin_suzhiwan_memory` → `astrbot_plugin_mama_memory`；`metadata.yaml`、`__init__.py`、`core/constants.py`、API 路由前缀、测试与文档同步更新；不保留双名兼容。

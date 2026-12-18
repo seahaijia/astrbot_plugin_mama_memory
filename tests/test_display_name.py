@@ -37,12 +37,12 @@ class DisplayNameTest(unittest.TestCase):
         self.assertEqual(metadata["name"], INTERNAL_ID)
         self.assertEqual(str(metadata["version"]), PLUGIN_VERSION)
         # v0.3.8：版本号断言随发布版本同步升级（断言强度不变，仍为精确相等）。
-        self.assertEqual(PLUGIN_VERSION, "1.3.0")
+        self.assertEqual(PLUGIN_VERSION, "1.3.1")
 
     def test_constants_and_package_version_consistent(self):
         self.assertEqual(PLUGIN_NAME, INTERNAL_ID)
         self.assertEqual(PLUGIN_DISPLAY_NAME, NEW_DISPLAY_NAME)
-        self.assertEqual(__version__, "1.3.0")
+        self.assertEqual(__version__, "1.3.1")
         self.assertEqual(PLUGIN_VERSION, __version__)
 
     def test_i18n_display_name_updated(self):

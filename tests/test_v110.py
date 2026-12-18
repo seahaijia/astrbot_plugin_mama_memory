@@ -74,11 +74,11 @@ class TestV110(unittest.TestCase):
 
     def test_version_and_diary_constants(self):
         constants = self._import("core.constants")
-        self.assertEqual(constants.PLUGIN_VERSION, "1.3.0")
+        self.assertEqual(constants.PLUGIN_VERSION, "1.3.1")
         self.assertIn("diary", constants.DOC_KIND_LABELS)
         self.assertEqual(constants.AUTO_POLICY_BY_KIND.get("diary"), "known")
         meta = (ROOT / "metadata.yaml").read_text(encoding="utf-8")
-        self.assertIn("version: 1.3.0", meta)
+        self.assertRegex(meta, r'version:\s*["\']?1\.3\.1["\']?')
 
     def test_db_script_id_migration_and_filter(self):
         db_mod = self._import("core.db")
