@@ -8,8 +8,8 @@
   "owner_ids": {
     "description": "允许使用记忆的 QQ 号",
     "type": "string",
-    "default": "1035014622",
-    "hint": "多个 QQ 号用英文逗号分隔。留空表示不限制发送者，但不建议。"
+    "default": "",
+    "hint": "多个 QQ 号用英文逗号分隔；留空表示不限制发送者（不建议），建议填写自己的 QQ 号。"
   },
   "scope_mode": {
     "description": "生效范围",
@@ -35,24 +35,6 @@
     "default": "苏知晚",
     "hint": "必填。AstrBot Persona 列表中的 ID，不是显示名称；无法取得或匹配失败时安全跳过。"
   },
-  "allow_unknown_persona": {
-    "description": "缺失 Persona 时仍生效",
-    "type": "bool",
-    "default": false,
-    "hint": "默认关闭。开启后无法取得 Persona ID 的事件也会注入，不建议。"
-  },
-  "inject_in_group": {
-    "description": "在群聊中注入记忆",
-    "type": "bool",
-    "default": false,
-    "hint": "默认只在私聊注入，避免伽伽的私密记忆出现在群里。"
-  },
-  "learn_in_group": {
-    "description": "从群聊学习记忆",
-    "type": "bool",
-    "default": false,
-    "hint": "默认不从群聊提取新记忆。"
-  },
   "max_memories": {
     "description": "每轮最多注入几条长期记忆",
     "type": "int",
@@ -63,7 +45,7 @@
     "description": "语义检索阈值",
     "type": "float",
     "default": 0.48,
-    "hint": "bge-m3 中文余弦相似度整体偏高；0.48 左右适合。调低更宽松，调高更严格。"
+    "hint": "语义检索相似度阈值，默认 0.48；调低更宽松，调高更严格。更换嵌入模型后建议按实际检索命中微调。"
   },
   "memory_char_budget": {
     "description": "长期记忆注入字数上限",
@@ -125,88 +107,17 @@
     "default": 5,
     "hint": "累计多少条合格对话才组批调用一次模型；默认 5，取值 1-20。"
   },
-  "extraction_max_retries": {
-    "description": "解析失败重试次数",
-    "type": "int",
-    "default": 1,
-    "hint": "单批解析失败最多重试几次，默认 1，上限 2，避免反复消耗 Token。"
-  },
-  "extraction_timeout": {
-    "description": "提取模型超时（秒）",
-    "type": "int",
-    "default": 60,
-    "hint": "超时只影响后台提取，不影响聊天。"
-  },
   "embedding_url": {
     "description": "Ollama 地址",
     "type": "string",
     "default": "http://127.0.0.1:11434",
     "hint": "本机 Ollama 默认地址。"
   },
-  "embedding_model": {
-    "description": "Embedding 模型",
-    "type": "string",
-    "default": "bge-m3",
-    "hint": "必须使用 bge-m3，不会自动下载其他模型。"
-  },
-  "embedding_dim": {
-    "description": "向量维度",
-    "type": "int",
-    "default": 1024,
-    "hint": "bge-m3 固定 1024，运行时校验，不匹配会明确报错。"
-  },
-  "embedding_timeout": {
-    "description": "Ollama 超时（秒）",
-    "type": "int",
-    "default": 8,
-    "hint": "超时后本轮检索降级为关键词，不阻断聊天。"
-  },
-  "keyword_fallback": {
-    "description": "Ollama 不可用时关键词降级",
-    "type": "bool",
-    "default": true,
-    "hint": "关闭后 Ollama 不可用则本轮不检索，但已有记忆仍保留。"
-  },
-  "temporary_ttl_hours": {
-    "description": "临时状态保留小时数",
-    "type": "int",
-    "default": 24,
-    "hint": "到期后归档，不再注入，但数据仍可在后台查看。"
-  },
-  "observation_ttl_days": {
-    "description": "暂存观察保留天数",
-    "type": "int",
-    "default": 14,
-    "hint": "到期后归档。"
-  },
-  "backup_keep": {
-    "description": "保留备份数量",
-    "type": "int",
-    "default": 10,
-    "hint": "自动清理旧备份。"
-  },
   "format_guard": {
     "description": "格式提醒",
     "type": "bool",
     "default": true,
     "hint": "在每轮提示词中强调全角括号动作、台词不加引号。"
-  },
-  "reply_char_limit": {
-    "description": "每轮回复字数上限（默认 0 = 交给 Story 动态控制 150/300 字）",
-    "type": "int",
-    "default": 0,
-    "hint": "建议保持 0：启用 Mama Story 时会自动按日常短篇 150 字 / 节点戏长篇 300 字切换；仅在关闭 Story 时才需要在此填固定上限。"
-  },
-  "free_play_mode": {
-    "description": "临场自由空间强度（v0.4.12）",
-    "type": "string",
-    "default": "default",
-    "options": [
-      "default",
-      "weak",
-      "off"
-    ],
-    "hint": "本轮无事件时是否附加自由发挥提示：default=保持原行为；weak=只自然接话，不跳时间、不加新行程；off=不注入。"
   },
   "debug": {
     "description": "调试日志",
@@ -244,65 +155,11 @@
     "default": 900,
     "hint": "详细设定层的独立预算，不与固定注入争抢。"
   },
-  "setting_event_char_budget": {
-    "description": "事件候选字数上限",
-    "type": "int",
-    "default": 800,
-    "hint": "「尚未发生」事件候选的独立预算。"
-  },
-  "setting_chunk_chars": {
-    "description": "设定切片长度",
-    "type": "int",
-    "default": 480,
-    "hint": "单个索引片段的最大字符数。"
-  },
   "auto_unlock_enabled": {
     "description": "剧情结束后自动解锁需授权片段",
     "type": "bool",
     "default": true,
     "hint": "关闭后剧情结束信号仍会记录，但不会改动任何片段的知情状态。"
-  },
-  "auto_unlock_min_score": {
-    "description": "解锁召回相似度阈值",
-    "type": "float",
-    "default": 0.42,
-    "hint": "剧情片段与需授权片段的向量相似度下限；只是召回门槛，不等于解锁。"
-  },
-  "auto_unlock_per_doc": {
-    "description": "单档案每轮候选上限",
-    "type": "int",
-    "default": 4,
-    "hint": "同一篇档案在一段剧情里最多进入判定的片段数。"
-  },
-  "auto_unlock_max_candidates": {
-    "description": "每轮候选总上限",
-    "type": "int",
-    "default": 30,
-    "hint": "整段剧情最多送多少片段进入判定，用于控制模型开销。"
-  },
-  "auto_unlock_max_per_run": {
-    "description": "每轮解锁上限",
-    "type": "int",
-    "default": 12,
-    "hint": "单次剧情结束最多解锁多少组片段，超出部分留待下次。"
-  },
-  "auto_unlock_min_overlap": {
-    "description": "解锁字面重合阈值",
-    "type": "float",
-    "default": 0.35,
-    "hint": "判定复述的事实与片段文本的二元组重合下限，防止只凭宽泛语义相似解锁。"
-  },
-  "auto_unlock_include_event_pool": {
-    "description": "事件池片段参与自动解锁",
-    "type": "bool",
-    "default": false,
-    "hint": "默认关闭：事件池描述的是可能发生的剧情，不等于已经发生的事实。"
-  },
-  "auto_unlock_judge_timeout": {
-    "description": "解锁判定超时（秒）",
-    "type": "float",
-    "default": 60,
-    "hint": "单次判定模型的等待上限，超时按失败处理并保留原授权状态。"
   },
   "proactive_event_enabled": {
     "description": "主动剧情推进候选（v0.4.3）",
@@ -326,18 +183,6 @@
     "type": "bool",
     "default": true,
     "hint": "默认开启：system_prompt 仅保留静态核心人格，动态剧情状态与记忆通过临时 extra_user_content_parts 注入，避免每轮刷新前缀缓存。关闭可回退旧模式。"
-  },
-  "prod_platform_ids": {
-    "description": "机器人平台 ID（可选，逗号分隔；留空时默认单机全放行）",
-    "type": "string",
-    "default": "",
-    "hint": "对应 UMO 第一段，例如 dafeiyu。留空 = 所有正式租户拒绝（fail-closed）。此键只读插件配置，不接受 settings.json 覆盖。"
-  },
-  "persona_owner_ids": {
-    "description": "管理员 QQ 号（可选，逗号分隔；留空时默认放行）",
-    "type": "string",
-    "default": "",
-    "hint": "必须同时属于正式平台 ID 才构成 PROD_OWNER。空 = 无人可审批。绝不继承 owner_ids，避免空名单 fail-open。"
   },
   "diary_interval_turns": {
     "description": "苏知晚自动写日记间隔（轮）",

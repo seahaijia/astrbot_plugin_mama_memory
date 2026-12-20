@@ -50,11 +50,11 @@ class PageWriteTenantBase(unittest.IsolatedAsyncioTestCase):
         self.plugin = SuzhiwanMemoryPlugin(
             FakeContext(),
             {
-                "owner_ids": "1035014622",
+                "owner_ids": "1000000001",
                 "extraction_max_per_hour": 0,
-                "prod_platform_ids": "dafeiyu",
-                "test_platform_ids": "dafeiyu2",
-                "persona_owner_ids": "1035014622",
+                "prod_platform_ids": "prod_platform",
+                "test_platform_ids": "test_platform",
+                "persona_owner_ids": "1000000001",
             },
         )
         await self.plugin.initialize()
@@ -75,7 +75,7 @@ class PageWriteTenantBase(unittest.IsolatedAsyncioTestCase):
         finally:
             page_api_module.request = old
 
-    async def seed(self, content: str, tenant: str = "dafeiyu") -> str:
+    async def seed(self, content: str, tenant: str = "prod_platform") -> str:
         memory, _action = await self.store.create(
             {
                 "content": content,
@@ -96,26 +96,26 @@ class PageWriteTenantTest(PageWriteTenantBase):
     async def test_overview_exposes_write_tenants(self):
         resp = await self.call(self.plugin.page_api.overview)
         self.assertEqual(resp["status"], "ok")
-        self.assertEqual(resp["data"]["write_tenants"], ["dafeiyu"])
+        self.assertEqual(resp["data"]["write_tenants"], ["prod_platform"])
 
     async def test_delete_and_restore_with_tenant_key(self):
         mid = await self.seed("晚饭后习惯散步十分钟")
         deleted = await self.call(
             self.plugin.page_api.memories_delete,
-            json_data={"id": mid, "tenant_key": "dafeiyu"},
+            json_data={"id": mid, "tenant_key": "prod_platform"},
         )
         self.assertEqual(deleted["status"], "ok", deleted)
         self.assertFalse(deleted["data"]["deleted"] is None)
 
         restored = await self.call(
             self.plugin.page_api.memories_restore,
-            json_data={"id": mid, "tenant_key": "dafeiyu"},
+            json_data={"id": mid, "tenant_key": "prod_platform"},
         )
         self.assertEqual(restored["status"], "ok", restored)
 
         again = await self.call(
             self.plugin.page_api.memories_delete,
-            json_data={"id": mid, "tenant_key": "dafeiyu"},
+            json_data={"id": mid, "tenant_key": "prod_platform"},
         )
         self.assertEqual(again["status"], "ok", again)
 
@@ -124,7 +124,7 @@ class PageWriteTenantTest(PageWriteTenantBase):
         second = await self.seed("早上不喝冰的")
         resp = await self.call(
             self.plugin.page_api.memories_batch_delete,
-            json_data={"ids": [first, second], "tenant_key": "dafeiyu"},
+            json_data={"ids": [first, second], "tenant_key": "prod_platform"},
         )
         self.assertEqual(resp["status"], "ok", resp)
         self.assertEqual(resp["data"]["deleted"], 2)

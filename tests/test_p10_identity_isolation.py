@@ -34,9 +34,9 @@ from astrbot_plugin_mama_memory.core.settings import Settings
 from astrbot_plugin_mama_memory.core.textutil import content_hash
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
-PROD = "dafeiyu"
-TEST = "dafeiyu2"
-OWNER = "1035014622"
+PROD = "prod_platform"
+TEST = "test_platform"
+OWNER = "1000000001"
 OTHER = "22222222"
 
 

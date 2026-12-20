@@ -56,9 +56,9 @@ class PluginBase(unittest.IsolatedAsyncioTestCase):
         os.environ["SUZHIWAN_DATA_DIR"] = self.tmp.name
         self.plugin = SuzhiwanMemoryPlugin(
             FakeContext(),
-            {"owner_ids": "1035014622",
-             "prod_platform_ids": "dafeiyu",
-             "test_platform_ids": "dafeiyu2",
+            {"owner_ids": "1000000001",
+             "prod_platform_ids": "prod_platform",
+             "test_platform_ids": "test_platform",
              **self.config},
         )
         await self.plugin.initialize()
@@ -250,7 +250,7 @@ class BatchExtractionTest(PluginBase):
 
     def ctx(self, index: int, text: str | None = None) -> ExtractionContext:
         return ExtractionContext(
-            "dafeiyu:FriendMessage:1035014622",
+            "prod_platform:FriendMessage:1000000001",
             "苏知晚",
             text or f"我今天买了第{index}本书，很喜欢",
             "（嗯）",
@@ -299,7 +299,7 @@ class BatchExtractionTest(PluginBase):
         self.plugin.extractor.schedule(self.ctx(2))
         await self.plugin.extractor.queue.join()
         self.assertEqual(self.provider.calls, 0)
-        self.assertEqual(self.plugin.extractor.pending_count("dafeiyu:FriendMessage:1035014622"), 2)
+        self.assertEqual(self.plugin.extractor.pending_count("prod_platform:FriendMessage:1000000001"), 2)
 
     async def test_hourly_cap_blocks_second_call_and_keeps_pending(self):
         self.fast_settings(extraction_batch_size=1, extraction_max_per_hour=1)
@@ -309,7 +309,7 @@ class BatchExtractionTest(PluginBase):
         self.plugin.extractor.schedule(self.ctx(2))
         await self.plugin.extractor.queue.join()
         self.assertEqual(self.provider.calls, 1)
-        self.assertEqual(self.plugin.extractor.pending_count("dafeiyu:FriendMessage:1035014622"), 1)
+        self.assertEqual(self.plugin.extractor.pending_count("prod_platform:FriendMessage:1000000001"), 1)
 
     async def test_min_interval_blocks_without_calling(self):
         self.fast_settings(extraction_batch_size=1, extraction_min_interval=3600)
@@ -362,7 +362,7 @@ class NoRealTimeTest(PluginBase):
             "is_long_term": True,
         }
         payload.update(kwargs)
-        memory, _action = await self.plugin.memory_store.create(payload, tenant_key="dafeiyu")
+        memory, _action = await self.plugin.memory_store.create(payload, tenant_key="prod_platform")
         return memory
 
     async def test_new_memory_writes_no_real_time(self):
@@ -387,7 +387,7 @@ class NoRealTimeTest(PluginBase):
 
     async def test_grant_knowledge_writes_no_time(self):
         memory = await self.make_memory("伽伽怕打雷。", knowledge_status="unknown")
-        updated = self.plugin.memory_store.grant_knowledge(memory["id"], "told", evidence="告知", tenant_key="dafeiyu")
+        updated = self.plugin.memory_store.grant_knowledge(memory["id"], "told", evidence="告知", tenant_key="prod_platform")
         self.assertEqual(updated["knowledge_status"], "told")
         self.assertFalse(updated.get("known_at"))
 

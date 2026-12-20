@@ -50,9 +50,9 @@ from astrbot_plugin_mama_memory.main import SuzhiwanMemoryPlugin
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "assets"
-PROD = "dafeiyu"
-TEST = "dafeiyu2"
-OWNER = "1035014622"
+PROD = "prod_platform"
+TEST = "test_platform"
+OWNER = "1000000001"
 OTHER = "22222222"
 
 OWNER_UMO = f"{PROD}:FriendMessage:{OWNER}"

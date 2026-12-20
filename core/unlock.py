@@ -19,6 +19,13 @@ from pathlib import Path
 from typing import Any, Awaitable, Callable
 
 from .constants import (
+    AUTO_UNLOCK_INCLUDE_EVENT_POOL,
+    AUTO_UNLOCK_JUDGE_TIMEOUT,
+    AUTO_UNLOCK_MAX_CANDIDATES,
+    AUTO_UNLOCK_MAX_PER_RUN,
+    AUTO_UNLOCK_MIN_OVERLAP,
+    AUTO_UNLOCK_MIN_SCORE,
+    AUTO_UNLOCK_PER_DOC,
     UNLOCK_JUDGE_TEXT_CHARS,
     UNLOCK_MAX_ATTEMPTS,
     UNLOCK_MAX_SEGMENTS,
@@ -348,16 +355,10 @@ class UnlockService:
             segments, dropped = split_plot_text(signal.text)
             recall = await self.setting_index.recall_for_unlock(
                 segments,
-                min_score=float(
-                    self.settings.get("auto_unlock_min_score")
-                    or self.settings.get("setting_min_score")
-                    or 0.42
-                ),
-                per_doc=int(self.settings.get("auto_unlock_per_doc") or 4),
-                max_candidates=int(self.settings.get("auto_unlock_max_candidates") or 30),
-                include_event_pool=bool(
-                    self.settings.get("auto_unlock_include_event_pool", False)
-                ),
+                min_score=float(AUTO_UNLOCK_MIN_SCORE),
+                per_doc=int(AUTO_UNLOCK_PER_DOC),
+                max_candidates=int(AUTO_UNLOCK_MAX_CANDIDATES),
+                include_event_pool=bool(AUTO_UNLOCK_INCLUDE_EVENT_POOL),
             )
             if recall.get("status") == "skipped":
                 self.db.update_unlock_run(
@@ -385,7 +386,7 @@ class UnlockService:
             decisions, judge_error = await self._judge(signal, candidates)
             hits, rejected = self._verify(signal, candidates, decisions)
 
-            limit = int(self.settings.get("auto_unlock_max_per_run") or 12)
+            limit = int(AUTO_UNLOCK_MAX_PER_RUN)
             if len(hits) > limit:
                 hits = sorted(hits, key=lambda item: item["score"], reverse=True)[:limit]
 
@@ -497,7 +498,7 @@ class UnlockService:
             return {}, "no_provider"
 
         prompt = self._build_prompt(signal, candidates)
-        timeout = float(self.settings.get("auto_unlock_judge_timeout") or 60)
+        timeout = float(AUTO_UNLOCK_JUDGE_TIMEOUT)
         raw = ""
         parsed: Any = None
         error = ""
@@ -554,7 +555,7 @@ class UnlockService:
         decisions: dict[int, dict[str, Any]],
     ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         plot_norm = normalize_text(signal.text)
-        min_overlap = float(self.settings.get("auto_unlock_min_overlap") or 0.35)
+        min_overlap = float(AUTO_UNLOCK_MIN_OVERLAP)
         hits: list[dict[str, Any]] = []
         rejected: list[dict[str, Any]] = []
         for index, item in enumerate(candidates, start=1):

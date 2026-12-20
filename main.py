@@ -28,8 +28,13 @@ from .core.backup import BackupManager
 from .core.caller_boundary import CallerBoundary, caller_module
 from .core.candidate import CandidateStore
 from .core.constants import (
+    ALLOW_UNKNOWN_PERSONA,
     CORE_BEGIN,
     CORE_END,
+    EMBEDDING_MODEL,
+    EXTRACTION_TIMEOUT,
+    INJECT_IN_GROUP,
+    LEARN_IN_GROUP,
     MEM_BEGIN,
     MEM_END,
     PLUGIN_NAME,
@@ -147,7 +152,7 @@ class SuzhiwanMemoryPlugin(Star):
             # v1.2.4：回复后复核本轮注入的候选事件是否实际发生（fail-closed）。
             self.event_confirm = EventConfirmService(
                 self._get_bg_provider,
-                timeout=float(self.settings.get("extraction_timeout") or 30),
+                timeout=float(EXTRACTION_TIMEOUT),
             )
             # v0.3.7（DEF-5）：缓存失效职责注入到恢复接口本身，
             # 使 backup.restore() 直调也安全；PageAPI 仅保留防御性处理。
@@ -176,7 +181,7 @@ class SuzhiwanMemoryPlugin(Star):
                 "[SZW] 插件已加载：data=%s, embedding=%s/%s",
                 self.data_dir,
                 self.settings.get("embedding_url"),
-                self.settings.get("embedding_model"),
+                EMBEDDING_MODEL,
             )
             # 连接检查放到后台，Ollama 挂掉时不拖慢 AstrBot 启动。
             self._health_task = asyncio.create_task(self._log_embedding_health())
@@ -284,13 +289,15 @@ class SuzhiwanMemoryPlugin(Star):
             health = await self.embedder.health() if self.embedder else {}
             if health.get("ok"):
                 logger.info(
-                    "[SZW] Ollama BGE-M3 连接正常，维度 %s，耗时 %sms",
+                    "[SZW] Ollama %s 连接正常，维度 %s，耗时 %sms",
+                    EMBEDDING_MODEL,
                     health.get("dim"),
                     health.get("latency_ms"),
                 )
             else:
                 logger.warning(
-                    "[SZW] Ollama BGE-M3 暂不可用：%s；已有记忆会保留，检索将降级。",
+                    "[SZW] Ollama %s 暂不可用：%s；已有记忆会保留，检索将降级。",
+                    EMBEDDING_MODEL,
                     health.get("message"),
                 )
         except asyncio.CancelledError:
@@ -644,6 +651,7 @@ class SuzhiwanMemoryPlugin(Star):
                 changed = self.setting_index.mark_event_injected(
                     doc_id,
                     heading,
+                    umo=umo,
                     actor="event_confirm",
                     evidence="v1.2.4：模型复核确认事件在本轮回复中实际发生后推进",
                 )
@@ -927,6 +935,7 @@ class SuzhiwanMemoryPlugin(Star):
             f"上一件：{progress.get('last') or '—'}",
             f"现在：{progress.get('now') or '未知事件'}",
             f"下一件：{progress.get('next') or '未知事件'}",
+            f"本轮参考（仅候选）：{progress.get('candidate') or '—'}",
         ]
         if state.get("timeline_text"):
             lines.append(f"当前时间线：{state['timeline_text']}")
@@ -1015,8 +1024,7 @@ class SuzhiwanMemoryPlugin(Star):
         if not self.settings.get("enabled", True):
             return False
         if event.get_group_id():
-            key = "learn_in_group" if for_learning else "inject_in_group"
-            if not self.settings.get(key, False):
+            if not (LEARN_IN_GROUP if for_learning else INJECT_IN_GROUP):
                 return False
 
         sender = str(event.get_sender_id() or "")
@@ -1029,7 +1037,7 @@ class SuzhiwanMemoryPlugin(Star):
             target = str(self.settings.get("persona_id") or "苏知晚").strip()
             if pid is None:
                 # 无法取得当前 Persona 时默认跳过，避免把苏知晚人格注入其他人格会话。
-                persona_ok = bool(self.settings.get("allow_unknown_persona", False))
+                persona_ok = bool(ALLOW_UNKNOWN_PERSONA)
             else:
                 persona_ok = bool(target) and pid == target
 

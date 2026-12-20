@@ -1,7 +1,7 @@
 """苏知晚专属记忆：核心行为自动化测试。
 
 运行：
-    E:\\dafeiyu\\runtime\\python\\python.exe -m pytest tests -q
+    python -m pytest tests -q
 """
 
 from __future__ import annotations
@@ -50,10 +50,10 @@ class FakeEvent:
         message_id="m1",
         *,
         persona="苏知晚",
-        sender="1035014622",
+        sender="1000000001",
         group="",
     ):
-        self.unified_msg_origin = f"dafeiyu:FriendMessage:{sender}"
+        self.unified_msg_origin = f"prod_platform:FriendMessage:{sender}"
         self.message_str = text
         self.message_obj = SimpleNamespace(message_id=message_id)
         self.persona = persona
@@ -92,10 +92,10 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
         self.plugin = SuzhiwanMemoryPlugin(
             FakeContext(),
             {
-                "owner_ids": "1035014622",
-                "prod_platform_ids": "dafeiyu",
-                "test_platform_ids": "dafeiyu2",
-                "persona_owner_ids": "1035014622",
+                "owner_ids": "1000000001",
+                "prod_platform_ids": "prod_platform",
+                "test_platform_ids": "test_platform",
+                "persona_owner_ids": "1000000001",
                 "extraction_enabled": True,
                 # v0.4.7：默认改批量提取，测试需要即时结算，这里显式设为 1 条一批。
                 "extraction_batch_size": 1,
@@ -121,7 +121,7 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
             "is_long_term": True,
         }
         payload.update(kwargs)
-        return await self.plugin.memory_store.create(payload, tenant_key="dafeiyu")
+        return await self.plugin.memory_store.create(payload, tenant_key="prod_platform")
 
     async def run_extraction(self, context, payload):
         fake = FakeProvider(payload)
@@ -179,7 +179,7 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
         )
         result = await self.plugin.injector.build(
             query="她在人多的时候好紧张，是不是不喜欢上台",
-            umo="dafeiyu:FriendMessage:1035014622",
+            umo="prod_platform:FriendMessage:1000000001",
             persona_id="苏知晚",
         )
         self.assertNotIn("童年曾因为公开表演", result.text)
@@ -195,13 +195,13 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
             confidence=0.4,
             observable_cues="伽伽在人多的时候会紧张，回避上台。",
         )
-        self.plugin.memory_store.grant_knowledge(memory["id"], "told", evidence="伽伽亲口告诉我", tenant_key="dafeiyu")
+        self.plugin.memory_store.grant_knowledge(memory["id"], "told", evidence="伽伽亲口告诉我", tenant_key="prod_platform")
         after = self.plugin.db.get_memory(memory["id"])
         self.assertEqual(after["knowledge_status"], "told")
         self.assertEqual(after["review_status"], "confirmed")
         result = await self.plugin.injector.build(
             query="她在人多的时候好紧张，是不是不喜欢上台",
-            umo="dafeiyu:FriendMessage:1035014622",
+            umo="prod_platform:FriendMessage:1000000001",
             persona_id="苏知晚",
         )
         self.assertIn("童年曾因为公开表演", result.text)
@@ -215,7 +215,7 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
             category="temporary_state",
             review_status="confirmed",
         )
-        result = await self.plugin.injector.build(query="今天很累", umo="dafeiyu:FriendMessage:1035014622", persona_id="苏知晚")
+        result = await self.plugin.injector.build(query="今天很累", umo="prod_platform:FriendMessage:1000000001", persona_id="苏知晚")
         self.assertNotIn("伽伽今天很累", result.text)
 
     # ---------- G1 记忆真实性 ----------
@@ -228,7 +228,7 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
                 "confidence": 0.95, "is_long_term": True,
             },
             source={"source_message": "我梦见小时候上台表演吓哭了。"},
-            tenant_key="dafeiyu",
+            tenant_key="prod_platform",
         )
         self.assertEqual(memory["category"], "unconfirmed")
         self.assertEqual(memory["knowledge_status"], "unknown")
@@ -245,7 +245,7 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
                 "confidence": 0.9, "is_long_term": True,
             },
             source={"source_message": "我以前做过这个梦。"},
-            tenant_key="dafeiyu",
+            tenant_key="prod_platform",
         )
         self.assertEqual(memory["category"], "experience")
         self.assertEqual(memory["review_status"], "confirmed")
@@ -260,7 +260,7 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
                 "confidence": 0.9, "is_long_term": True,
             },
             source={"source_message": "如果我小时候上台表演，一定会吓哭。"},
-            tenant_key="dafeiyu",
+            tenant_key="prod_platform",
         )
         self.assertEqual(memory["category"], "unconfirmed")
         self.assertEqual(memory["review_status"], "observation")
@@ -275,7 +275,7 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
                 "confidence": 0.9, "is_long_term": True,
             },
             source={"source_message": "我明天去商场。"},
-            tenant_key="dafeiyu",
+            tenant_key="prod_platform",
         )
         self.assertEqual(memory["category"], "temporary_state")
         self.assertFalse(memory["is_long_term"])
@@ -290,7 +290,7 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
                 "confidence": 0.9, "is_long_term": True,
             },
             source={"source_message": "昨天我去了商场。"},
-            tenant_key="dafeiyu",
+            tenant_key="prod_platform",
         )
         self.assertEqual(memory["category"], "experience")
         self.assertEqual(memory["review_status"], "confirmed")
@@ -304,7 +304,7 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
                 "confidence": 0.9, "is_long_term": True,
             },
             source={"source_message": "昨天剧情里已经记录，伽伽去了学校。"},
-            tenant_key="dafeiyu",
+            tenant_key="prod_platform",
         )
         self.assertEqual(memory["category"], "experience")
         self.assertEqual(memory["knowledge_status"], "unknown")
@@ -318,7 +318,7 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
                 "confidence": 0.9, "is_long_term": True,
             },
             source={"source_message": "我开玩笑说我喜欢喝可乐。"},
-            tenant_key="dafeiyu",
+            tenant_key="prod_platform",
         )
         self.assertEqual(memory["category"], "unconfirmed")
         self.assertEqual(memory["review_status"], "observation")
@@ -353,7 +353,7 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
         memory, _ = await self.make_memory("伽伽晚上需要播放音乐才能入睡。")
         after = await self.plugin.memory_store.update(
             memory["id"], {"status": "archived", "review_status": "pending"},
-            tenant_key="dafeiyu",
+            tenant_key="prod_platform",
         )
         self.assertEqual(after["status"], "archived")
         self.assertEqual(after["review_status"], "pending")
@@ -361,21 +361,21 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
     async def test_invalid_status_is_rejected(self):
         memory, _ = await self.make_memory("伽伽晚上需要播放音乐才能入睡。")
         with self.assertRaises(MemoryValidationError):
-            await self.plugin.memory_store.update(memory["id"], {"status": "banana"}, tenant_key="dafeiyu")
+            await self.plugin.memory_store.update(memory["id"], {"status": "banana"}, tenant_key="prod_platform")
 
     async def test_invalid_review_status_is_rejected(self):
         memory, _ = await self.make_memory("伽伽晚上需要播放音乐才能入睡。")
         with self.assertRaises(MemoryValidationError):
-            await self.plugin.memory_store.update(memory["id"], {"review_status": "banana"}, tenant_key="dafeiyu")
+            await self.plugin.memory_store.update(memory["id"], {"review_status": "banana"}, tenant_key="prod_platform")
 
     async def test_page_api_invalid_status_returns_error(self):
         memory, _ = await self.make_memory("伽伽晚上需要播放音乐才能入睡。")
         old_request = page_api_module.request
         try:
-            page_api_module.request = FakeRequest(json_data={"id": memory["id"], "status": "banana", "tenant_key": "dafeiyu"})
+            page_api_module.request = FakeRequest(json_data={"id": memory["id"], "status": "banana", "tenant_key": "prod_platform"})
             result = await self.plugin.page_api.memories_update()
             self.assertEqual(result["status"], "error")
-            page_api_module.request = FakeRequest(json_data={"id": memory["id"], "review_status": "banana", "tenant_key": "dafeiyu"})
+            page_api_module.request = FakeRequest(json_data={"id": memory["id"], "review_status": "banana", "tenant_key": "prod_platform"})
             result = await self.plugin.page_api.memories_update()
             self.assertEqual(result["status"], "error")
         finally:
@@ -396,7 +396,7 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
                 "confidence": 0.99,
             }
         )
-        merged = self.plugin.memory_store.merge_duplicate(existing, incoming, actor="test", tenant_key="dafeiyu")
+        merged = self.plugin.memory_store.merge_duplicate(existing, incoming, actor="test", tenant_key="prod_platform")
         self.assertEqual(merged["knowledge_status"], "unknown")
         self.assertEqual(self.plugin.db.list_knowledge_events(existing["id"]), [])
 
@@ -414,7 +414,7 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
                 "confidence": 0.99,
             }
         )
-        merged = self.plugin.memory_store.merge_duplicate(existing, incoming, actor="test", tenant_key="dafeiyu")
+        merged = self.plugin.memory_store.merge_duplicate(existing, incoming, actor="test", tenant_key="prod_platform")
         self.assertEqual(merged["knowledge_status"], "unknown")
         self.assertEqual(merged["review_status"], "observation")
 
@@ -425,7 +425,7 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
             review_status="observation",
         )
         after = self.plugin.memory_store.grant_knowledge(
-            memory["id"], "told", evidence="伽伽亲口告诉我", tenant_key="dafeiyu"
+            memory["id"], "told", evidence="伽伽亲口告诉我", tenant_key="prod_platform"
         )
         self.assertEqual(after["knowledge_status"], "told")
         self.assertEqual(after["review_status"], "confirmed")
@@ -482,7 +482,7 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
 
         with patch.object(self.plugin.db, "update_memory", flaky):
             with self.assertRaises(RuntimeError):
-                self.plugin.memory_store.supersede(old["id"], new["id"], reason="test", tenant_key="dafeiyu")
+                self.plugin.memory_store.supersede(old["id"], new["id"], reason="test", tenant_key="prod_platform")
 
         old_after = self.plugin.db.get_memory(old["id"])
         new_after = self.plugin.db.get_memory(new["id"])
@@ -503,7 +503,7 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
         )
         with patch.object(self.plugin.db, "update_memory", side_effect=RuntimeError("boom")):
             with self.assertRaises(RuntimeError):
-                self.plugin.memory_store.merge_duplicate(existing, incoming, actor="test", tenant_key="dafeiyu")
+                self.plugin.memory_store.merge_duplicate(existing, incoming, actor="test", tenant_key="prod_platform")
         after = self.plugin.db.get_memory(existing["id"])
         self.assertEqual(after["evidence_count"], before_count)
 
@@ -530,9 +530,9 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
             "relation": {"type": "conflict", "target_id": old["id"]},
         }]}
         ctx = ExtractionContext(
-            umo="dafeiyu:FriendMessage:1035014622", persona_id="苏知晚", user_message="我现在不喜欢可乐了",
+            umo="prod_platform:FriendMessage:1000000001", persona_id="苏知晚", user_message="我现在不喜欢可乐了",
             assistant_message="（看他）嗯。", message_id="m-conflict",
-            sender_id="1035014622", sender_name="伽伽", is_group=False, timestamp="",
+            sender_id="1000000001", sender_name="伽伽", is_group=False, timestamp="",
         )
         await self.run_extraction(ctx, payload)
         old_after = self.plugin.db.get_memory(old["id"])
@@ -559,8 +559,8 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
                 "confidence": 0.7,
             },
         ]}
-        ctx1 = ExtractionContext("dafeiyu:FriendMessage:1035014622", "苏知晚", "我晚上要听歌才睡得着", "（嗯）", "m1", "1", "伽伽", False, "")
-        ctx2 = ExtractionContext("dafeiyu:FriendMessage:1035014622", "苏知晚", "我晚上要听歌才睡得着", "（嗯）", "m2", "1", "伽伽", False, "")
+        ctx1 = ExtractionContext("prod_platform:FriendMessage:1000000001", "苏知晚", "我晚上要听歌才睡得着", "（嗯）", "m1", "1", "伽伽", False, "")
+        ctx2 = ExtractionContext("prod_platform:FriendMessage:1000000001", "苏知晚", "我晚上要听歌才睡得着", "（嗯）", "m2", "1", "伽伽", False, "")
         await self.run_extraction(ctx1, payload)
         await self.run_extraction(ctx2, payload)
         habits = self.plugin.db.list_memories(query="播放音乐", status="all", limit=10)["items"]
@@ -575,7 +575,7 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
     async def test_reaffirmation_after_supersede_creates_active_memory(self):
         old, _ = await self.make_memory("伽伽一直喜欢喝可乐。", category="preference")
         dislike, _ = await self.make_memory("伽伽现在不喜欢喝可乐了。", category="preference")
-        self.plugin.memory_store.supersede(old["id"], dislike["id"], reason="test", tenant_key="dafeiyu")
+        self.plugin.memory_store.supersede(old["id"], dislike["id"], reason="test", tenant_key="prod_platform")
         again, action = await self.make_memory("伽伽一直喜欢喝可乐。", category="preference")
         self.assertEqual(action, "created")
         self.assertEqual(again["status"], "active")
@@ -589,12 +589,12 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
             "knowledge_status": "told", "review_status": "confirmed",
             "confidence": 0.9, "is_long_term": True,
         }]}
-        ctx = ExtractionContext("dafeiyu:FriendMessage:1035014622", "苏知晚", "我现在讨厌听音乐了", "（嗯）", "m-norel", "1", "伽伽", False, "")
+        ctx = ExtractionContext("prod_platform:FriendMessage:1000000001", "苏知晚", "我现在讨厌听音乐了", "（嗯）", "m-norel", "1", "伽伽", False, "")
         await self.run_extraction(ctx, payload)
         self.assertEqual(self.plugin.db.get_memory(old["id"])["status"], "superseded")
 
     async def test_extraction_bad_json_does_not_break_chat(self):
-        ctx = ExtractionContext("dafeiyu:FriendMessage:1035014622", "苏知晚", "我今天去了商场", "（嗯）", "m-bad", "1", "伽伽", False, "")
+        ctx = ExtractionContext("prod_platform:FriendMessage:1000000001", "苏知晚", "我今天去了商场", "（嗯）", "m-bad", "1", "伽伽", False, "")
         await self.run_extraction(ctx, "这不是 JSON")
         logs = self.plugin.db.list_extraction_logs(5)
         self.assertEqual(logs[0]["status"], "failed")
@@ -619,7 +619,7 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
     async def test_restart_keeps_memory(self):
         memory, _ = await self.make_memory("伽伽晚上需要播放音乐才能入睡。")
         await self.plugin.terminate()
-        self.plugin = SuzhiwanMemoryPlugin(FakeContext(), {"owner_ids": "1035014622"})
+        self.plugin = SuzhiwanMemoryPlugin(FakeContext(), {"owner_ids": "1000000001"})
         await self.plugin.initialize()
         self.assertTrue(self.plugin.db.get_memory(memory["id"]))
 
@@ -655,7 +655,7 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
                 "content": "伽伽晚上需要播放音乐才能入睡。",
                 "category": "habit", "subject": "gaga",
                 "knowledge_status": "told", "review_status": "confirmed",
-                "tenant_key": "dafeiyu",
+                "tenant_key": "prod_platform",
             })
             created = await self.plugin.page_api.memories_create()
             self.assertEqual(created["status"], "ok")
@@ -687,7 +687,7 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
             observable_cues="伽伽在人多的时候会紧张。",
         )
         old_request = page_api_module.request
-        page_api_module.request = FakeRequest(json_data={"id": memory["id"], "knowledge_status": "told", "tenant_key": "dafeiyu"})
+        page_api_module.request = FakeRequest(json_data={"id": memory["id"], "knowledge_status": "told", "tenant_key": "prod_platform"})
         try:
             result = await self.plugin.page_api.memories_update()
         finally:
@@ -906,7 +906,7 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
         try:
             page_api_module.request = FakeRequest(json_data={
                 "id": memory["id"],
-                "tenant_key": "dafeiyu",
+                "tenant_key": "prod_platform",
                 "content": "伽伽小时候真的上台表演过，而且很镇定。",
                 "review_status": "confirmed",
             })
@@ -927,7 +927,7 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
         try:
             page_api_module.request = FakeRequest(json_data={
                 "id": memory["id"],
-                "tenant_key": "dafeiyu",
+                "tenant_key": "prod_platform",
                 "content": "伽伽梦见自己上台表演。",
                 "review_status": "confirmed",
                 "confidence": 0.95,
@@ -951,7 +951,7 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
             memory["id"],
             {"content": "伽伽梦见自己上台表演。", "review_status": "confirmed", "confidence": 0.95},
             reindex=False,
-            tenant_key="dafeiyu",
+            tenant_key="prod_platform",
         )
         self.assertEqual(after["category"], "unconfirmed")
         self.assertEqual(after["review_status"], "observation")
@@ -962,7 +962,7 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(RuntimeError):
                 await self.plugin.memory_store.update(
                     memory["id"], {"content": "伽伽梦见自己上台表演。"}, reindex=False,
-                    tenant_key="dafeiyu",
+                    tenant_key="prod_platform",
                 )
         after = self.plugin.db.get_memory(memory["id"])
         self.assertEqual(after["content"], "伽伽小时候真的上台表演过。")
@@ -977,7 +977,7 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
                 "id": memory["id"],
                 "content": "伽伽小时候真的上台表演过，而且很镇定。",
                 "knowledge_status": "witnessed",
-                "tenant_key": "dafeiyu",
+                "tenant_key": "prod_platform",
             })
             result = await self.plugin.page_api.memories_update()
         finally:
@@ -992,7 +992,7 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
             "伽伽童年曾因为公开表演产生严重恐惧。",
             knowledge_status="unknown", review_status="observation",
         )
-        after = self.plugin.memory_store.grant_knowledge(memory["id"], "told", evidence="test", tenant_key="dafeiyu")
+        after = self.plugin.memory_store.grant_knowledge(memory["id"], "told", evidence="test", tenant_key="prod_platform")
         self.assertEqual(after["knowledge_status"], "told")
         events = self.plugin.db.list_knowledge_events(memory["id"])
         self.assertEqual(len(events), 1)
@@ -1003,8 +1003,8 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
             "伽伽童年曾因为公开表演产生严重恐惧。",
             knowledge_status="unknown", review_status="observation",
         )
-        self.plugin.memory_store.grant_knowledge(memory["id"], "told", evidence="first", tenant_key="dafeiyu")
-        self.plugin.memory_store.grant_knowledge(memory["id"], "told", evidence="second", tenant_key="dafeiyu")
+        self.plugin.memory_store.grant_knowledge(memory["id"], "told", evidence="first", tenant_key="prod_platform")
+        self.plugin.memory_store.grant_knowledge(memory["id"], "told", evidence="second", tenant_key="prod_platform")
         events = self.plugin.db.list_knowledge_events(memory["id"])
         self.assertEqual(len(events), 1)
 
@@ -1015,7 +1015,7 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
         )
         with patch.object(self.plugin.db, "add_knowledge_event", side_effect=RuntimeError("audit down")):
             with self.assertRaises(RuntimeError):
-                self.plugin.memory_store.grant_knowledge(memory["id"], "told", evidence="test", tenant_key="dafeiyu")
+                self.plugin.memory_store.grant_knowledge(memory["id"], "told", evidence="test", tenant_key="prod_platform")
         after = self.plugin.db.get_memory(memory["id"])
         self.assertEqual(after["knowledge_status"], "unknown")
         self.assertEqual(self.plugin.db.list_knowledge_events(memory["id"]), [])
@@ -1027,7 +1027,7 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
         )
         with patch.object(self.plugin.db, "update_memory", side_effect=RuntimeError("write down")):
             with self.assertRaises(RuntimeError):
-                self.plugin.memory_store.grant_knowledge(memory["id"], "told", evidence="test", tenant_key="dafeiyu")
+                self.plugin.memory_store.grant_knowledge(memory["id"], "told", evidence="test", tenant_key="prod_platform")
         self.assertEqual(self.plugin.db.list_knowledge_events(memory["id"]), [])
 
     async def test_f5_connection_recovers_after_failure(self):
@@ -1037,10 +1037,10 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
         )
         with patch.object(self.plugin.db, "add_knowledge_event", side_effect=RuntimeError("audit down")):
             with self.assertRaises(RuntimeError):
-                self.plugin.memory_store.grant_knowledge(memory["id"], "told", evidence="test", tenant_key="dafeiyu")
+                self.plugin.memory_store.grant_knowledge(memory["id"], "told", evidence="test", tenant_key="prod_platform")
         self.assertEqual(self.plugin.db._tx_depth, 0)
         self.assertFalse(self.plugin.db.conn.in_transaction)
-        after = self.plugin.memory_store.grant_knowledge(memory["id"], "witnessed", evidence="retry", tenant_key="dafeiyu")
+        after = self.plugin.memory_store.grant_knowledge(memory["id"], "witnessed", evidence="retry", tenant_key="prod_platform")
         self.assertEqual(after["knowledge_status"], "witnessed")
         self.assertEqual(len(self.plugin.db.list_knowledge_events(memory["id"])), 1)
 
@@ -1050,7 +1050,7 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(MemoryValidationError):
             await self.plugin.memory_store.update(
                 memory["id"], {"knowledge_status": "witnessed"}, reindex=False,
-                tenant_key="dafeiyu",
+                tenant_key="prod_platform",
             )
         after = self.plugin.db.get_memory(memory["id"])
         self.assertEqual(after["knowledge_status"], "told")
@@ -1060,7 +1060,7 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
             "伽伽喜欢安静的地方。", category="preference",
             knowledge_status="unknown", review_status="observation",
         )
-        after = self.plugin.memory_store.grant_knowledge(memory["id"], "confirmed", evidence="explicit", tenant_key="dafeiyu")
+        after = self.plugin.memory_store.grant_knowledge(memory["id"], "confirmed", evidence="explicit", tenant_key="prod_platform")
         self.assertEqual(after["knowledge_status"], "confirmed")
         self.assertEqual(len(self.plugin.db.list_knowledge_events(memory["id"])), 1)
 
@@ -1070,7 +1070,7 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
             knowledge_status="unknown", review_status="confirmed",
         )
         after = await self.plugin.memory_store.mark_observation(
-            memory["id"], "伽伽会避开吵闹的地方。", tenant_key="dafeiyu"
+            memory["id"], "伽伽会避开吵闹的地方。", tenant_key="prod_platform"
         )
         self.assertEqual(after["knowledge_status"], "inferred")
         self.assertEqual(after["review_status"], "observation")
@@ -1089,7 +1089,7 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
             "knowledge_status": "confirmed", "review_status": "confirmed",
             "confidence": 0.99,
         })
-        merged = self.plugin.memory_store.merge_duplicate(existing, incoming, actor="test", tenant_key="dafeiyu")
+        merged = self.plugin.memory_store.merge_duplicate(existing, incoming, actor="test", tenant_key="prod_platform")
         self.assertEqual(merged["knowledge_status"], "unknown")
         self.assertEqual(self.plugin.db.list_knowledge_events(existing["id"]), [])
 
@@ -1103,10 +1103,10 @@ class DegradeTest(unittest.IsolatedAsyncioTestCase):
             plugin = SuzhiwanMemoryPlugin(
                 FakeContext(),
                 {
-                    "owner_ids": "1035014622",
-                    "prod_platform_ids": "dafeiyu",
-                    "test_platform_ids": "dafeiyu2",
-                    "persona_owner_ids": "1035014622",
+                    "owner_ids": "1000000001",
+                    "prod_platform_ids": "prod_platform",
+                    "test_platform_ids": "test_platform",
+                    "persona_owner_ids": "1000000001",
                     "embedding_url": "http://127.0.0.1:9",
                     "embedding_timeout": 1,
                     "min_score": 0.1,
@@ -1120,7 +1120,7 @@ class DegradeTest(unittest.IsolatedAsyncioTestCase):
                 "category": "habit", "subject": "gaga",
                 "knowledge_status": "told", "review_status": "confirmed",
                 "confidence": 0.9, "is_long_term": True,
-            }, tenant_key="dafeiyu")
+            }, tenant_key="prod_platform")
             self.assertTrue(plugin.db.get_memory(memory["id"]))
             result = await plugin.retriever.search("昨晚没放歌，我翻来覆去睡不着", min_score=0.1)
             self.assertEqual(result.status, "degraded")

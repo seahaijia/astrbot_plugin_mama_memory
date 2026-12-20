@@ -395,7 +395,7 @@
 
     const pill = $("#conn-pill");
     pill.className = `pill ${em.ok ? "ok" : "bad"}`;
-    pill.textContent = em.ok ? `BGE-M3 正常 · ${em.dim || 1024} 维` : "BGE-M3 不可用";
+    pill.textContent = em.ok ? `Embedding 正常 · ${em.dim || 1024} 维` : "Embedding 不可用";
 
     $("#data-dir").textContent = data.data_dir || "";
     $("#data-dir").classList.add("mono-wrap");
@@ -403,7 +403,7 @@
     $("#embedding-box").innerHTML = kv([
       ["状态", em.ok ? "连接正常" : "不可用"],
       ["地址", em.url || "-"],
-      ["模型", em.model || "bge-m3"],
+      ["模型", em.model || "qwen3-embedding:0.6b"],
       ["维度", `${em.dim ?? "-"} / 期望 ${em.expected_dim ?? 1024}`],
       ["耗时", em.latency_ms != null ? `${em.latency_ms} ms` : "-"],
       ["说明", em.message || "-"],
@@ -1653,7 +1653,7 @@
         statCard("设定文档", stats.documents ?? 0, `已索引 ${stats.indexed_documents ?? 0} 份`),
         statCard("设定片段", stats.chunks ?? 0, "按段落切片"),
         statCard("设定向量", stats.vectors ?? 0, `维度 ${stats.vector_dim ?? 1024}`),
-        statCard("BGE-M3", em.ok ? "正常" : "不可用", em.ok ? `${em.dim || 1024} 维` : (em.message || "连接失败")),
+        statCard("Embedding", em.ok ? "正常" : "不可用", em.ok ? `${em.model || "qwen3-embedding:0.6b"} · ${em.dim || 1024} 维` : (em.message || "连接失败")),
         statCard("最近设定检索", latest.status || "无记录", latest.reason || "尚未进行"),
       ].join("");
       // v0.4.1：内置文档走固定注入层，不属于“设定索引”范畴，本表只列参与索引的档案。
@@ -1834,45 +1834,37 @@
 
   // ---------------- 设置与备份 ----------------
   const SETTING_DEFS = [
-    ["enabled", "启用插件", "bool", "关闭后不注入，也不提取。"],
-    ["owner_ids", "允许的 QQ 号", "text", "多个用英文逗号分隔。"],
-    ["scope_mode", "生效范围", "select", "owner 模式仍需通过人格过滤；all 也不再绕过。", ["owner", "persona", "owner_and_persona", "all"]],
-    ["persona_filter_enabled", "启用目标人格过滤", "bool", "默认开启。只有当前 AstrBot Persona 等于目标 ID 才注入。"],
-    ["persona_id", "目标 Persona ID", "text", "必填。AstrBot Persona 的 ID，不是显示名；缺失或不匹配时安全跳过。"],
-    ["allow_unknown_persona", "缺失 Persona 时仍生效", "bool", "默认关闭。开启后无法取得 Persona ID 的事件也会注入，不建议。"],
-    ["inject_in_group", "群聊注入", "bool", "默认关闭。"],
-    ["learn_in_group", "群聊学习", "bool", "默认关闭。"],
-    ["max_memories", "每轮记忆条数", "number", "建议 4-8。"],
-    ["min_score", "检索阈值", "number", "默认 0.48。"],
-    ["memory_char_budget", "记忆字数上限", "number", "长期记忆注入上限。"],
-    ["core_char_budget", "人格字数上限", "number", "只限制注入，不改原文。"],
-    ["setting_char_budget", "设定字数上限", "number", "固定锚点（世界观/关系/表达格式）注入上限。"],
-    ["history_char_budget", "历史字数上限", "number", "相关历史事件。"],
-    ["setting_index_enabled", "启用设定索引", "bool", "为详细档案建立独立向量索引。"],
-    ["setting_retrieval_enabled", "启用设定检索", "bool", "按当前话题检索详细设定片段。"],
-    ["setting_top_k", "设定检索条数", "number", "每轮最多注入的设定片段数，默认 3。"],
-    ["setting_min_score", "设定检索阈值", "number", "低于该相似度不注入，默认 0.42。"],
-    ["setting_retrieval_char_budget", "设定检索字数上限", "number", "与固定注入层预算独立，默认 900。"],
-    ["setting_event_char_budget", "事件候选字数上限", "number", "未发生事件候选的独立预算，默认 300。"],
-    ["setting_chunk_chars", "设定切片长度", "number", "单片段最大字符数，默认 480。"],
-    ["dedupe_existing_persona", "跳过重复人格", "bool", "检测到现有 Persona 相同则不重复注入。"],
-    ["extraction_enabled", "启用记忆提取", "bool", "后台用 DeepSeek 理解对话。"],
-    ["extraction_provider_id", "提取模型 ID", "text", "留空使用当前对话模型。"],
-    ["extraction_min_interval", "提取最小间隔（秒）", "number", "防止短时间重复调用。"],
-    ["extraction_max_per_hour", "每小时提取上限", "number", "0 表示不限。"],
-    ["extraction_timeout", "提取超时（秒）", "number", "只影响后台。"],
-    ["embedding_url", "Ollama 地址", "text", "本机默认 127.0.0.1:11434。"],
-    ["embedding_model", "Embedding 模型", "text", "必须是 bge-m3。"],
-    ["embedding_dim", "向量维度", "number", "bge-m3 固定 1024。"],
-    ["embedding_timeout", "Ollama 超时（秒）", "number", "超时后降级关键词。"],
-    ["keyword_fallback", "关键词降级", "bool", "Ollama 不可用时仍可检索。"],
-    ["temporary_ttl_hours", "临时状态保留（小时）", "number", "到期归档。"],
-    ["observation_ttl_days", "观察保留（天）", "number", "到期归档。"],
-    ["backup_keep", "保留备份数量", "number", "自动清理旧备份。"],
-    ["format_guard", "格式提醒", "bool", "全角括号、台词不加引号。"],
-    ["reply_char_limit", "每轮回复字数上限", "number", "整条回复（含括号）合计上限，默认 120；0 = 不限制。"],
-    ["free_play_mode", "临场自由空间强度", "select", "本轮无事件时的自由发挥提示：default 保持原样；weak 不跳时间、不加新行程；off 不注入。", ["default", "weak", "off"]],
-    ["debug", "调试日志", "bool", "输出更多细节。"],
+    ["enabled", "总开关", "bool", "关闭后不注入人格和记忆，也不提取新记忆；已有数据保留。"],
+    ["owner_ids", "允许使用记忆的 QQ 号", "text", "多个 QQ 号用英文逗号分隔。留空表示不限制发送者，但不建议。"],
+    ["scope_mode", "生效范围", "select", "owner=仅指定 QQ；persona=仅指定人格；owner_and_persona=两者同时满足；all=全部。注意：除显式关闭人格过滤外，所有模式都会校验目标 Persona。", ["owner", "persona", "owner_and_persona", "all"]],
+    ["persona_filter_enabled", "启用目标人格过滤", "bool", "默认开启。只有 AstrBot 当前人格等于下面的目标 Persona ID 时才注入；owner 模式也受此限制。"],
+    ["persona_id", "目标 Persona ID", "text", "必填。AstrBot Persona 列表中的 ID，不是显示名称；无法取得或匹配失败时安全跳过。"],
+    ["max_memories", "每轮最多注入几条长期记忆", "number", "建议 4-8 条。"],
+    ["min_score", "语义检索阈值", "number", "语义检索相似度阈值，默认 0.48；调低更宽松，调高更严格。更换嵌入模型后建议按实际检索命中微调。"],
+    ["memory_char_budget", "长期记忆注入字数上限", "number", "避免无关记忆占用大量 Token。"],
+    ["core_char_budget", "核心人格注入字数上限", "number", "核心人格原文仍完整保存在数据目录，这里只限制注入长度。"],
+    ["setting_char_budget", "世界观/关系/导入设定注入字数上限", "number", "设定太多时可调高。"],
+    ["history_char_budget", "历史事件注入字数上限", "number", "只注入与本轮相关的少量历史。"],
+    ["dedupe_existing_persona", "避免与 AstrBot 现有 Persona 重复", "bool", "检测到当前系统提示里已经包含同一份苏知晚人格时，跳过核心人格重复注入；记忆和格式规则仍会注入。"],
+    ["extraction_enabled", "启用后台记忆提取", "bool", "默认关闭，关闭时完全禁止后台模型调用；需要用户明确开启才会学习。"],
+    ["extraction_provider_id", "记忆提取使用的模型 ID", "text", "留空使用当前会话的对话模型（DeepSeek）。"],
+    ["extraction_min_interval", "提取最小间隔（秒）", "number", "默认 600 秒；大于 0 时同一会话两次提取至少间隔这么多秒。"],
+    ["extraction_max_per_hour", "每会话每小时最多提取次数", "number", "默认每小时最多 6 次模型调用；0 表示不限制。"],
+    ["extraction_batch_size", "批量提取阈值（条）", "number", "累计多少条合格对话才组批调用一次模型；默认 5，取值 1-20。"],
+    ["embedding_url", "Ollama 地址", "text", "本机 Ollama 默认地址。"],
+    ["format_guard", "格式提醒", "bool", "在每轮提示词中强调全角括号动作、台词不加引号。"],
+    ["debug", "调试日志", "bool", "开启后输出更多检索细节。"],
+    ["setting_index_enabled", "启用详细设定索引", "bool", "为导入的详细档案建立独立向量索引；关闭后只保留固定锚点注入。"],
+    ["setting_retrieval_enabled", "启用详细设定检索", "bool", "按当前话题检索详细设定片段；关闭后不检索，固定人格不受影响。"],
+    ["setting_top_k", "设定检索条数", "number", "每轮最多注入的设定片段数（1-10）。"],
+    ["setting_min_score", "设定检索阈值", "number", "低于该相似度的片段不注入。"],
+    ["setting_retrieval_char_budget", "设定检索字数上限", "number", "详细设定层的独立预算，不与固定注入争抢。"],
+    ["auto_unlock_enabled", "剧情结束后自动解锁需授权片段", "bool", "关闭后剧情结束信号仍会记录，但不会改动任何片段的知情状态。"],
+    ["proactive_event_enabled", "主动剧情推进候选（v0.4.3）", "bool", "当本轮未命中事件关键词时，自动从已知且未触发的事件池中挑选下一条顺序剧情与一条随机日常，由苏知晚主动带入。"],
+    ["proactive_cooldown_turns", "主动剧情事件冷却回合数（非锁定主线期间，每隔几轮最多自然推入 1 个新事件，默认 2，兼顾节奏与防抢跑）", "number", ""],
+    ["proactive_random_every", "每隔几次主动注入让位给随机事件（v0.4.7，默认 3，0 表示不让位）", "number", "顺序事件不会长期把随机日常挤掉：每 N 次成功主动注入里安排一次随机事件。"],
+    ["prefix_cache_mode", "前缀缓存优化模式（v0.4.9）", "bool", "默认开启：system_prompt 仅保留静态核心人格，动态剧情状态与记忆通过临时 extra_user_content_parts 注入，避免每轮刷新前缀缓存。关闭可回退旧模式。"],
+    ["diary_interval_turns", "苏知晚自动写日记间隔（轮）", "number", "每满 N 轮对话自动在当前绿灯剧本下追加一条日记；设为 0 关闭自动写日记，仍可手动补记。"],
   ];
 
   async function loadSettings() {
@@ -2217,7 +2209,7 @@
           ["维度", `${data.dim ?? "-"} / 期望 ${data.expected_dim ?? 1024}`],
           ["耗时", `${data.latency_ms} ms`], ["说明", data.message],
         ]);
-        toast(data.ok ? "BGE-M3 连接正常" : data.message, !data.ok);
+        toast(data.ok ? "Embedding 连接正常" : data.message, !data.ok);
         await loadOverview();
       } catch (err) { toast(err.message, true); }
     });

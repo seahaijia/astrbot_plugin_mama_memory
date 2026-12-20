@@ -248,7 +248,7 @@ class SeqOrderStoreTest(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory(prefix="szw_v048_store_")
         os.environ["SUZHIWAN_DATA_DIR"] = self.tmp.name
-        self.plugin = SuzhiwanMemoryPlugin(_FakeContext(), {"owner_ids": "0", "prod_platform_ids": "dafeiyu", "test_platform_ids": "dafeiyu2", "extraction_max_per_hour": 0})
+        self.plugin = SuzhiwanMemoryPlugin(_FakeContext(), {"owner_ids": "0", "prod_platform_ids": "prod_platform", "test_platform_ids": "test_platform", "extraction_max_per_hour": 0})
         await self.plugin.initialize()
         self.assertTrue(self.plugin._initialized)
         if self.plugin._setting_task is not None:
@@ -262,27 +262,27 @@ class SeqOrderStoreTest(unittest.IsolatedAsyncioTestCase):
     async def test_store_confirm_archive_restore_keep_create_seq(self) -> None:
         first, first_status = await self.store.create(
             {"content": "伽伽喜欢傍晚在小区里散步。", "category": "habit", "subject": "gaga"},
-            tenant_key="dafeiyu",
+            tenant_key="prod_platform",
         )
         self.assertEqual(first_status, "created")
         second, _ = await self.store.create(
             {"content": "伽伽怕黑，睡觉要留一盏小灯。", "category": "habit", "subject": "gaga"},
-            tenant_key="dafeiyu",
+            tenant_key="prod_platform",
         )
         created_seq = first["create_seq"]
         self.assertGreater(second["create_seq"], created_seq)
 
-        confirmed = await self.store.update(first["id"], {"review_status": "confirmed"}, reindex=False, tenant_key="dafeiyu")
+        confirmed = await self.store.update(first["id"], {"review_status": "confirmed"}, reindex=False, tenant_key="prod_platform")
         self.assertEqual(confirmed["create_seq"], created_seq)
 
-        archived = await self.store.update(first["id"], {"status": "archived"}, reindex=False, tenant_key="dafeiyu")
+        archived = await self.store.update(first["id"], {"status": "archived"}, reindex=False, tenant_key="prod_platform")
         self.assertEqual(archived["create_seq"], created_seq)
 
-        restored = await self.store.update(first["id"], {"status": "active"}, reindex=False, tenant_key="dafeiyu")
+        restored = await self.store.update(first["id"], {"status": "active"}, reindex=False, tenant_key="prod_platform")
         self.assertEqual(restored["create_seq"], created_seq)
 
         content_updated = await self.store.update(
-            first["id"], {"content": "伽伽喜欢傍晚沿着河边散步。"}, reindex=False, tenant_key="dafeiyu"
+            first["id"], {"content": "伽伽喜欢傍晚沿着河边散步。"}, reindex=False, tenant_key="prod_platform"
         )
         self.assertEqual(content_updated["create_seq"], created_seq)
         self.assertGreater(content_updated["update_seq"], created_seq)
@@ -290,12 +290,12 @@ class SeqOrderStoreTest(unittest.IsolatedAsyncioTestCase):
     async def test_duplicate_merge_does_not_bump_update_seq(self) -> None:
         first, _ = await self.store.create(
             {"content": "伽伽睡前要喝一杯温牛奶。", "category": "habit", "subject": "gaga"},
-            tenant_key="dafeiyu",
+            tenant_key="prod_platform",
         )
         created_seq = first["create_seq"]
         merged, status = await self.store.create(
             {"content": "伽伽睡前要喝一杯温牛奶。", "category": "habit", "subject": "gaga"},
-            tenant_key="dafeiyu",
+            tenant_key="prod_platform",
         )
         self.assertEqual(status, "duplicate")
         self.assertEqual(merged["id"], first["id"])

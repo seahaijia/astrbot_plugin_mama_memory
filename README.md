@@ -4,13 +4,28 @@
 
 > 插件显示名称为「妈妈专属记忆」；内部插件标识 `astrbot_plugin_mama_memory`（v1.3.0 起由 `astrbot_plugin_suzhiwan_memory` 更名）。数据目录、配置文件名与 API 路由前缀均随插件名变为 `astrbot_plugin_mama_memory`，升级时需迁移旧数据与配置并移除旧插件目录。
 
-当前版本：`1.3.1`（日志统一从 `astrbot.api` 导入；设定检索改为“编号最小的未触发主线优先”，移除旧事件池保底替换；保留 1.3.0 的改名与界面统一，兼容 Story 1.3.0 及以上）。
+当前版本：`1.3.4`（嵌入模型由 `qwen3-embedding:0.6b` 切换为 `qwen3-embedding:0.6b`，1024 维；配合清空旧记忆与全量重建索引；保留 1.3.3 配置瘦身）。
 
 ## 搭配使用
 
 - 本插件必须搭配 **妈妈的故事**（`astrbot_plugin_mama_story`）一起使用：https://github.com/seahaijia/astrbot_plugin_mama_story
 - 两个插件需配套安装；本版修复兼容 Story **v1.3.0 及以上**。
 - 只安装本插件时，故事管理、滚动摘要与人设成长联动功能不可用；请把两个插件目录一起放入 AstrBot 的 `data/plugins/`。
+
+### v1.3.4 更新说明（嵌入模型切换）
+- **代码内置嵌入模型改为 `qwen3-embedding:0.6b`**：`core/constants.py` 的 `EMBEDDING_MODEL` 已从 `"qwen3-embedding:0.6b"` 改为 `"qwen3-embedding:0.6b"`；`EMBEDDING_DIM` 仍为 `1024`，`EMBEDDING_TIMEOUT=8`。
+- **模型名不再依赖旧配置**：旧 `config` 里的 `embedding_model: "qwen3-embedding:0.6b"` 残留值在 v1.3.3 起已被忽略；本版只改内置常量即可全链路生效。
+- **配套数据迁移**：清空 `memory.db` 中旧记忆/切片/向量/日志/会话状态与日记，清空 Story 剧情与 AstrBot 会话；保留核心人格、导入设定、事件池、剧本与配置；旧 `qwen3-embedding:0.6b` 向量全部丢弃，设定索引按新模型全量重建。
+- **管理页**：Embedding 状态文案改为动态显示模型名；`min_score` 提示不再绑定旧模型名。
+- **身份两键私有持久化**：`prod_platform_ids` / `persona_owner_ids` 从 schema 移除后会被 AstrBot 保存配置时剔除，故新增 `plugin_data/astrbot_plugin_mama_memory/identity.json`（首次运行自动从旧配置迁移；读取顺序：旧插件配置 → identity.json → 空串常量）；否则身份校验 fail-closed 会阻断记忆注入/写入与 Story 成长审批。
+
+### v1.3.3 更新说明（配置项瘦身）
+- **`_conf_schema.json` 与 Web 设置页移除 25 个配置键**：56 项 → 31 项；管理页设置表单由后端 `editable_fields()` 按 schema 生成，页面兜底字段 `SETTING_DEFS` 同步重建为 31 项。
+- **彻底禁用/固定（4 项）**：`inject_in_group=False`、`learn_in_group=False`、`free_play_mode="off"`（已由 Story 的 `improv_outline_enabled` 替代）、`reply_char_limit=0`（交给 Story 动态控制字数）。
+- **改为代码内置常量并隐藏（21 项）**：`embedding_model="qwen3-embedding:0.6b"`、`embedding_dim=1024`、`embedding_timeout=8`、`keyword_fallback=True`、`extraction_max_retries=1`、`extraction_timeout=60`、`temporary_ttl_hours=24`、`observation_ttl_days=14`、`backup_keep=10`、`auto_unlock_min_score=0.42`、`auto_unlock_per_doc=4`、`auto_unlock_max_candidates=30`、`auto_unlock_max_per_run=12`、`auto_unlock_min_overlap=0.35`、`auto_unlock_include_event_pool=False`、`auto_unlock_judge_timeout=60`、`setting_chunk_chars=480`、`setting_event_char_budget=800`、`allow_unknown_persona=False`、`prod_platform_ids=""`、`persona_owner_ids=""`。
+- **旧配置残留不覆盖新行为**：所有被删键统一收口到 `core/constants.py` 的 `LEGACY_CONFIG_DEFAULTS`；各模块不再用 `settings.get("旧键")`，直接引用命名常量；`Settings.get(旧键)` 也返回固定常量；`Settings.update()` 忽略旧键，旧 `config` 中残留值不再生效。已删除 `core/page_api.py` 设置保存接口中对 `embedding_model` / `embedding_dim` 的校验分支。
+- **身份两键的特例兼容**：`prod_platform_ids` / `persona_owner_ids` 从 schema 与设置页隐藏、默认常量均为空串；`Settings` 属性按「旧插件配置 → 数据目录 `identity.json` → 空串」读取（v1.3.4 起首次运行自动迁移/持久化到 `identity.json`，避免被 AstrBot 按新 schema 重写配置时剔除），否则 fail-closed 身份校验会阻断记忆注入/写入与 Story 成长审批。如需彻底移除，请先把单机放行逻辑改好再删配置。
+- **不变项**：数据库 schema（`SCHEMA_VERSION = 4`）、数据表/列/索引、迁移逻辑、Story 联动接口、检索/注入/提取/事件状态机与其余 31 个配置项均未改动。
 
 ### v1.3.1 更新说明
 - **日志规范**：全部日志记录器统一从 `astrbot.api` 导入 `logger`，不再使用内置 `logging`。
@@ -46,11 +61,11 @@
 - **核心人格独立保存**：从现有 AstrBot Persona 原样导出的 `assets/persona_core.md`（7229 字，SHA-256 `2245e80a...d34da`），首次运行复制到插件数据目录，之后可单独编辑、导入、版本恢复。
 - **固定设定**：世界观、人物关系、表达格式三个可编辑文档；支持导入外部 `.txt/.md`，原文保存、不改写、计算哈希、保留版本。
 - **文档更新导入（v0.3.8）**：在文档操作区选新的 `.txt` 直接替换当前文档正文；保留文档 ID、标题、文件路径、分类与权限，不产生重复文档；更新前内容自动进入历史版本；切片与向量全部成功后才提交，失败保留原文档与原索引。
-- **详细设定检索（v0.3.0）**：导入的详细档案（人物关系、家庭规则、开放事件池、人格心理等）按标题+段落独立切片，用同一 `bge-m3` 生成 1024 维向量，存于独立 `setting_chunks` 表；每轮按当前话题检索 top-k 片段（默认 3 条、900 字独立预算），与动态记忆、固定注入互不挤占。修改文档只重建该文档索引，启动时后台增量、不阻塞对话。
+- **详细设定检索（v0.3.0）**：导入的详细档案（人物关系、家庭规则、开放事件池、人格心理等）按标题+段落独立切片，用同一 `qwen3-embedding:0.6b` 生成 1024 维向量，存于独立 `setting_chunks` 表；每轮按当前话题检索 top-k 片段（默认 3 条、900 字独立预算），与动态记忆、固定注入互不挤占。修改文档只重建该文档索引，启动时后台增量、不阻塞对话。
 - **设定知情权限（v0.3.0 / v0.4.0）**：用户可见的文档策略只有 `known`（框架已知）与 `gated`（需授权），`auto` 只是导入时的解析器；片段状态 `inherit/known/gated/cues` 保留在库里，其中 `cues` 在界面上并入「需授权」展示。`gated` 片段在代码层被丢弃（不注入、不摘要、不扩展相邻片段），`cues` 只注入可观察迹象并要求不要断言原因；授权动作写审计表。
-- **剧情结束自动解锁（v0.4.0）**：剧情结束时接收信号（`mama_story` 显式上报、后台 inbox、`/szw_plot_end` 命令或管理页补录四通道），把剧情文本按 600 字切成最多 8 段，用 `bge-m3` 在「需授权」片段中召回候选（单档案 ≤4、全局 ≤30），再由当前会话模型逐条判定；解锁要求「引文是剧情原文子串」且「事实复述与片段字面重合 ≥0.35」，只凭宽泛语义相似不会解锁。解锁以 `(档案, 同文片段组)` 为单位整组写入，避免下次重建被保守规则降回 `gated`；每轮锁 `run_key` 幂等，失败不改授权，`/unlocks/revoke` 可按轮回退。事件池片段默认不参与。
+- **剧情结束自动解锁（v0.4.0）**：剧情结束时接收信号（`mama_story` 显式上报、后台 inbox、`/szw_plot_end` 命令或管理页补录四通道），把剧情文本按 600 字切成最多 8 段，用 `qwen3-embedding:0.6b` 在「需授权」片段中召回候选（单档案 ≤4、全局 ≤30），再由当前会话模型逐条判定；解锁要求「引文是剧情原文子串」且「事实复述与片段字面重合 ≥0.35」，只凭宽泛语义相似不会解锁。解锁以 `(档案, 同文片段组)` 为单位整组写入，避免下次重建被保守规则降回 `gated`；每轮锁 `run_key` 幂等，失败不改授权，`/unlocks/revoke` 可按轮回退。事件池片段默认不参与。
 - **开放事件池状态机（v0.3.0）**：未识别到触发条件的事件标 `needs_review`；只有 `untriggered/conditions_met` 能作为「尚未发生」的剧情候选，`happened/finished` 不再作为候选；非法状态迁移直接拒绝。
-- **语义知识库**：本地 Ollama `bge-m3`（`/api/embed`，1024 维，运行时校验）；SQLite 持久化向量，NumPy 内存矩阵；向量 + 关键词混合检索（0.75 余弦 + 0.25 关键词），去重、阈值、条数限制。
+- **语义知识库**：本地 Ollama `qwen3-embedding:0.6b`（`/api/embed`，1024 维，运行时校验）；SQLite 持久化向量，NumPy 内存矩阵；向量 + 关键词混合检索（0.75 余弦 + 0.25 关键词），去重、阈值、条数限制。
 - **动态长期记忆**：后台用当前会话的 DeepSeek（或指定 provider）从对话批量提取；插件负责分类校验、置信度归一化、去重、冲突更新；v0.4.7 起不再按现实时间记录创建/更新时间，也不再按 TTL 自动归档。
 - **角色知情权限**：区分客观事实、角色已知、观察/推测；检索命中不等于角色知情；每条记忆记录来源消息、知情状态、可信度、是否长期有效。
 - **记忆更新**：完全相同或字面高度相似的内容合并；自动合并只增加证据，不提升角色知情权限；状态变化时旧记忆 `superseded`，新记忆 `supersedes_id` 指向旧记忆，历史保留；删除是软删除，可撤销。
@@ -58,7 +73,7 @@
 - **真实性保护（v0.2.1）**：提示词 + 插件代码双层拦截梦境、假设、玩笑、试探、虚构剧情和未发生计划；反复/多次做梦可作为真实做梦经历保存，梦境内容不会被写成现实；假设判断不依赖模型分类；剧情标记不再覆盖梦境/玩笑/反事实保护；管理页面编辑 content 同样重新执行护栏。
 - **知情权限（v0.2.1）**：自动合并只保留原知情状态；普通 `update` 明确拒绝 `knowledge_status`；所有知情变化统一走 `grant_knowledge`，状态更新与 `knowledge_events` 审计在同一事务中提交。
 - **Persona 隔离（v0.2.0）**：默认要求 AstrBot 当前 Persona ID 等于目标 ID；缺失 Persona ID 时安全跳过，owner 模式也不再绕过人格校验。
-- **管理页面**：总览、人格设定、记忆库、知情权限、检索与注入、设置与备份六个页签；支持测试 BGE-M3、测试语义检索、查看检索/提取日志、预览最终注入文本。
+- **管理页面**：总览、人格设定、记忆库、知情权限、检索与注入、设置与备份六个页签；支持测试 qwen3-embedding:0.6b、测试语义检索、查看检索/提取日志、预览最终注入文本。
 - **备份恢复**：SQLite 一致性快照 + 人格原文 + `settings.json` 打成 ZIP；恢复前自动再备份当前状态。
 
 ## 2. 环境要求
@@ -70,7 +85,7 @@
 | 系统 | Windows 10（当前验证环境） |
 | 对话模型 | DeepSeek（AstrBot 当前会话 provider，或单独指定） |
 | Embedding | 本地 Ollama，`http://127.0.0.1:11434` |
-| Embedding 模型 | `bge-m3`（已安装 `bge-m3:latest`；不会自动下载其他模型） |
+| Embedding 模型 | `qwen3-embedding:0.6b`（已安装 `qwen3-embedding:0.6b:latest`；不会自动下载其他模型） |
 | 向量维度 | 1024，运行时校验；不匹配会明确报错并降级 |
 
 依赖：`aiohttp`、`numpy`。AstrBot 运行时通常已自带；如需手动安装：
@@ -100,45 +115,55 @@ python -m pip install -r requirements.txt
 4. 确认 Ollama 正在运行，且模型可用：
    ```powershell
    ollama list
-   curl http://127.0.0.1:11434/api/embed -d '{\"model\":\"bge-m3\",\"input\":[\"测试\"]}'
+   curl http://127.0.0.1:11434/api/embed -d '{\"model\":\"qwen3-embedding:0.6b\",\"input\":[\"测试\"]}'
    ```
 5. 由你启动 AstrBot，进入 WebUI → 插件 → 「妈妈专属记忆」→ 管理页面。
-6. 在「总览」点「测试 BGE-M3」，确认 `1024` 维正常。
-7. 在「设置与备份」确认 `owner_ids` 为 `1035014622`，先点「立即备份」。
+6. 在「总览」点「测试 qwen3-embedding:0.6b」，确认 `1024` 维正常。
+7. 在「设置与备份」确认 `owner_ids` 已填写为你的 QQ 号，先点「立即备份」。
 
 也可以直接使用发布 ZIP：解压后应得到 `astrbot_plugin_mama_memory/` 文件夹，再放入 `data/plugins/`。
 
 ## 4. 配置
 
-配置文件：`_conf_schema.json`（AstrBot WebUI 插件配置）与数据目录下的 `settings.json`（管理页面运行期覆盖）。页面保存的值优先于插件配置。
+配置文件：`_conf_schema.json`（AstrBot WebUI 插件配置，v1.3.3 起共 31 项）与插件配置文件 `data/config/astrbot_plugin_mama_memory_config.json`。管理页「设置与备份」字段由后端 `_conf_schema.json` 动态生成，保存时写回同一份插件配置（不再读取 `settings.json` 覆盖）。
 
-### 作用域与安全
+v1.3.3 起，原 56 项中的 25 项已从 schema 与 Web 设置页移除，改为 `core/constants.py` 内置常量（`LEGACY_CONFIG_DEFAULTS` 保留映射，旧配置残留值不再生效）：
+
+- 彻底禁用/固定：`inject_in_group=False`、`learn_in_group=False`、`free_play_mode="off"`、`reply_char_limit=0`
+- Embedding / 提取：`embedding_model="qwen3-embedding:0.6b"`、`embedding_dim=1024`、`embedding_timeout=8`、`keyword_fallback=True`、`extraction_max_retries=1`、`extraction_timeout=60`
+- 生命周期 / 备份：`temporary_ttl_hours=24`、`observation_ttl_days=14`、`backup_keep=10`
+- 自动解锁：`auto_unlock_min_score=0.42`、`auto_unlock_per_doc=4`、`auto_unlock_max_candidates=30`、`auto_unlock_max_per_run=12`、`auto_unlock_min_overlap=0.35`、`auto_unlock_include_event_pool=False`、`auto_unlock_judge_timeout=60`
+- 设定索引：`setting_chunk_chars=480`、`setting_event_char_budget=800`
+- 人格 / 身份：`allow_unknown_persona=False`、`prod_platform_ids=""`、`persona_owner_ids=""`
+
+  > 身份两键（`prod_platform_ids` / `persona_owner_ids`）默认常量为空串；为保持现有部署的 fail-closed 身份校验与 Story 成长审批联动，`Settings` 属性仍读取旧插件配置中的已部署值，缺省时回退空串。
+
+### 保留的 31 个配置项
+
+作用域与安全：
 
 | 键 | 默认 | 说明 |
 |---|---|---|
 | `enabled` | `true` | 总开关；关闭后不注入、不提取，数据保留 |
-| `owner_ids` | `1035014622` | 允许的 QQ 号，逗号分隔；留空表示不限制，不建议 |
-| `scope_mode` | `owner` | `owner` / `persona` / `owner_and_persona` / `all`；除显式关闭人格过滤外，所有模式都校验目标 Persona |
-| `persona_filter_enabled` | `true` | 是否要求 AstrBot 人格 ID 匹配；默认开启 |
-| `persona_id` | `苏知晚` | **目标 Persona ID**，不是显示名；必须与 AstrBot Persona 的 ID 一致 |
-| `allow_unknown_persona` | `false` | 无法取得 Persona ID 时是否仍生效；默认关闭，安全跳过 |
-| `inject_in_group` | `false` | 群聊是否注入；默认关闭，避免私密记忆泄露 |
-| `learn_in_group` | `false` | 群聊是否提取；默认关闭 |
+| `owner_ids` | 空（留空不限制） | 允许的 QQ 号，逗号分隔；建议填写自己的 QQ 号 |
+| `scope_mode` | `owner` | `owner` / `persona` / `owner_and_persona` / `all` |
+| `persona_filter_enabled` | `true` | 是否要求 AstrBot 人格 ID 匹配 |
+| `persona_id` | `苏知晚` | 目标 Persona ID（不是显示名） |
 
-### 注入预算
+注入预算：
 
 | 键 | 默认 | 说明 |
 |---|---|---|
 | `max_memories` | `6` | 每轮最多注入几条长期记忆 |
-| `min_score` | `0.48` | 混合检索阈值；无关文本通常约 0.34，相关示例约 0.57 |
+| `min_score` | `0.48` | 混合检索阈值 |
 | `memory_char_budget` | `900` | 长期记忆字数上限 |
 | `core_char_budget` | `12000` | 核心人格注入上限（不改原文） |
-| `setting_char_budget` | `2500` | 固定锚点（世界观 / 人物关系 / 表达格式）上限；导入档案不再走这一层 |
+| `setting_char_budget` | `2500` | 固定锚点 / 导入设定注入上限 |
 | `history_char_budget` | `500` | 必要历史事件上限 |
 | `dedupe_existing_persona` | `true` | 检测到 AstrBot Persona 已是同一份人格时跳过重复核心块 |
 | `format_guard` | `true` | 每轮强调全角括号动作、台词不加引号 |
 
-### 详细设定检索（v0.3.0）
+详细设定检索与自动解锁：
 
 | 键 | 默认 | 说明 |
 |---|---|---|
@@ -146,55 +171,29 @@ python -m pip install -r requirements.txt
 | `setting_retrieval_enabled` | `true` | 是否按话题检索详细设定 |
 | `setting_top_k` | `3` | 每轮最多注入几个片段 |
 | `setting_min_score` | `0.42` | 片段相似度阈值 |
-| `setting_retrieval_char_budget` | `900` | 详细设定层独立预算（不挤占固定层） |
-| `setting_event_char_budget` | `300` | 「尚未发生」事件候选预算 |
-| `setting_chunk_chars` | `480` | 单片段最大字符数 |
+| `setting_retrieval_char_budget` | `900` | 详细设定层独立预算 |
 | `auto_unlock_enabled` | `true` | 剧情结束后是否自动解锁需授权片段 |
-| `auto_unlock_min_score` | `0.42` | 解锁召回相似度阈值（只是召回门槛） |
-| `auto_unlock_per_doc` | `4` | 单档案每轮候选上限 |
-| `auto_unlock_max_candidates` | `30` | 每轮候选总上限 |
-| `auto_unlock_max_per_run` | `12` | 每轮最多解锁多少组片段 |
-| `auto_unlock_min_overlap` | `0.35` | 判定复述与片段的字面重合下限 |
-| `auto_unlock_include_event_pool` | `false` | 事件池片段是否参与自动解锁 |
-| `auto_unlock_judge_timeout` | `60` | 单次判定超时（秒） |
 
-使用步骤：
-
-1. 「人格设定」导入四份档案（类型可选「导入设定」或「开放事件池」，原文原样保存）；
-2. 打开「检索与注入」，确认设定文档数/片段数/向量数 > 0，必要时点「重建全部索引」；
-3. 回到「人格设定」，逐份设置知情策略：界面上只有「框架已知」和「需授权」两种。导入的档案（`auto`）默认落在「需授权」，暂不注入，等剧情里真正提到后自动解锁；要立刻整体启用就点「整篇设为已知」；
-4. 在「检索与注入」用一句真实对话生成预览，检查「详细设定检索明细」里每条片段是「已注入」还是「权限不足」。
-
-剧情结束后的自动解锁（v0.4.0）：默认由「妈妈的故事」在剧情结束时上报信号（也可在「检索与注入 → 剧情解锁」粘贴剧情文本手动补录，或在聊天里执行 `/szw_plot_end <剧情ID>`）。解锁只作用于剧情里实际出现/提到的片段，判错的可以在同一面板「回退」那一次解锁。要临时关掉自动解锁，把配置项 `auto_unlock_enabled` 设为 false 即可。
-
-更新已有档案（v0.3.8）：在「人格设定」左侧选中档案 → 编辑器底部「更新导入」→ 选择新版 `.txt` → 核对预览后确认。更新后文档 ID、标题、路径、分类与权限不变；若该档案是「整篇设为已知」，更新后仍保持已知；逐片段单独授权会按既有规则降级并写入授权日志（可在「检索与注入」查看）。更新后新写入的段落回到「需授权」，等下一次剧情提到。更新失败会在弹窗中给出原因，旧正文与旧索引保持可用。
-
-### 提取
+提取 / Embedding / 主动事件 / 缓存 / 日记：
 
 | 键 | 默认 | 说明 |
 |---|---|---|
 | `extraction_enabled` | `false` | 后台提取总开关；关闭时完全不调用模型 |
-| `extraction_provider_id` | `""` | 留空用当前会话 provider；可填 AstrBot provider ID |
-| `extraction_min_interval` | `600` | 同一会话两次调用最小间隔秒数；默认 10 分钟 |
+| `extraction_provider_id` | `""` | 提取模型 ID；留空用当前会话 provider |
+| `extraction_min_interval` | `600` | 同一会话两次调用最小间隔秒数 |
 | `extraction_max_per_hour` | `6` | 每会话每小时模型调用上限；0 不限 |
 | `extraction_batch_size` | `5` | 累计多少条合格对话才组批调用一次；1–20 |
-| `extraction_max_retries` | `1` | 单批解析失败最多重试次数；上限 2 |
-| `extraction_timeout` | `60` | 后台提取超时，不影响聊天 |
-
-批量提取只在下一条活跃消息到来、且累计达到 `extraction_batch_size` 时触发；不足阈值时只在内存里保留待处理状态，不发起任何定时后台调用。被最小间隔或每小时上限拦下时，候选退回待处理，不消耗模型调用。
-
-### Embedding 与生命周期
-
-| 键 | 默认 | 说明 |
-|---|---|---|
 | `embedding_url` | `http://127.0.0.1:11434` | Ollama 地址 |
-| `embedding_model` | `bge-m3` | 只接受 `bge-m3` / `bge-m3:latest` |
-| `embedding_dim` | `1024` | 运行时校验 |
-| `embedding_timeout` | `8` | 超时后降级，不阻断聊天 |
-| `keyword_fallback` | `true` | Ollama 不可用时关键词检索 |
-| `temporary_ttl_hours` | `24` | 历史配置项；v0.4.7 起不再据此生成到期时间 |
-| `observation_ttl_days` | `14` | 历史配置项；v0.4.7 起不再据此生成到期时间 |
-| `backup_keep` | `10` | 保留备份数量 |
+| `proactive_event_enabled` | `true` | 主动剧情推进候选开关 |
+| `proactive_cooldown_turns` | `2` | 非锁定主线期间主动事件冷却回合数 |
+| `proactive_random_every` | `3` | 每 N 次主动注入让位一次给随机事件；0 表示不让位 |
+| `prefix_cache_mode` | `true` | 前缀缓存优化：核心人格留在 system_prompt，动态记忆走临时尾巴 |
+| `diary_interval_turns` | `12` | 自动写日记间隔（轮）；0 关闭自动写日记 |
+| `debug` | `false` | 调试日志 |
+
+剧情结束后的自动解锁（v0.4.0）：默认由「妈妈的故事」在剧情结束时上报信号（也可在「检索与注入 → 剧情解锁」粘贴剧情文本手动补录，或在聊天里执行 `/szw_plot_end <剧情ID>`）。要临时关掉自动解锁，把配置项 `auto_unlock_enabled` 设为 `false` 即可。
+
+更新已有档案（v0.3.8）：在「人格设定」左侧选中档案 → 编辑器底部「更新导入」→ 选择新版 `.txt` → 核对预览后确认。更新后文档 ID、标题、路径、分类与权限不变；若该档案是「整篇设为已知」，更新后仍保持已知；逐片段单独授权会按既有规则降级并写入授权日志。
 
 ## 5. 数据目录
 
@@ -310,7 +309,7 @@ QQ 实际对话测试清单见 `TEST_REPORT.md` 第 12.1 节。真实 QQ / Breez
 9. **备份 ZIP 不含向量之外的插件代码**：只备份数据，不备份程序；升级/回滚请同时保留插件目录。
 10. **没有多用户隔离**：默认只在 `owner_ids` 且目标 Persona 匹配时注入；群聊默认不注入、不学习。
 11. **导入档案默认需授权（v0.3.0 / v0.4.0）**：`auto` 策略下，导入设定 / 开放事件池默认 `gated`，装好后不会自动注入，需要等剧情提到被自动解锁，或在「人格设定」点「整篇设为已知」；这是刻意的安全默认。
-12. **自动解锁依赖模型判定**：召回靠 `bge-m3`，是否解锁仍由当前会话模型复述事实，再由插件校验引文与字面重合；模型判错时可以在「剧情解锁」面板按 `run` 回退。剧情文本超长只取前 8 段（每段 600 字），更靠后的内容当轮不参与匹配。
+12. **自动解锁依赖模型判定**：召回靠 `qwen3-embedding:0.6b`，是否解锁仍由当前会话模型复述事实，再由插件校验引文与字面重合；模型判错时可以在「剧情解锁」面板按 `run` 回退。剧情文本超长只取前 8 段（每段 600 字），更靠后的内容当轮不参与匹配。
 13. **设定检索切片是启发式**：按标题与空行切分，没有语义分段模型；极长单段会被硬切，可能切断句子。
 14. **事件条件是文本匹配**：插件只识别「触发条件」类文本行并维护状态，是否真的满足条件仍由模型结合剧情判断。
 
@@ -409,7 +408,7 @@ v0.3.1 的策略语义在本版保持不变（用户导入档案 auto → gated�
 | `prod_platform_ids` | 空 | 正式平台 ID，逗号分隔；空 = 全部拒绝 |
 | `test_platform_ids` | 空 | TEST 平台 ID，逗号分隔 |
 | `persona_owner_ids` | 空 | 可审批/撤回的 QQ 号，逗号分隔 |
-| `tenant_self_ids` | 空 | 可选交叉校验：`dafeiyu=123456,dafeiyu2=654321` |
+| `tenant_self_ids` | 空 | 可选交叉校验：`prod_platform=123456,test_platform=654321` |
 | `service_client_modules` | `astrbot_plugin_mama_story` | 允许获取服务句柄的模块（点号前缀） |
 | `test_persona_read` | `false` | TEST 是否可只读四份基础人设 |
 | `legacy_memory_owner_platform_id` | 空 | `tenant_key=''` 历史记忆的唯一可读平台；空 = 无人可读 |

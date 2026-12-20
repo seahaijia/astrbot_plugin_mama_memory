@@ -46,10 +46,10 @@ class V0416FixesTest(unittest.IsolatedAsyncioTestCase):
         self.plugin = SuzhiwanMemoryPlugin(
             FakeContext(),
             {
-                "owner_ids": "1035014622",
-                "prod_platform_ids": "dafeiyu",
-                "test_platform_ids": "dafeiyu2",
-                "persona_owner_ids": "1035014622",
+                "owner_ids": "1000000001",
+                "prod_platform_ids": "prod_platform",
+                "test_platform_ids": "test_platform",
+                "persona_owner_ids": "1000000001",
             },
         )
         await self.plugin.initialize()

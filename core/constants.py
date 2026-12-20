@@ -6,10 +6,12 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 PLUGIN_NAME = "astrbot_plugin_mama_memory"
 # 面向用户的显示名称（metadata.yaml display_name 与管理页面保持一致）。
 PLUGIN_DISPLAY_NAME = "妈妈专属记忆"
-PLUGIN_VERSION = "1.3.1"
+PLUGIN_VERSION = "1.3.4"
 # v1.2.4：日记属于第一人称前情回顾，单轮最多注入 2 条，避免当事当日记整篇回灌上下文。
 DIARY_RECALL_MAX_CHUNKS = 2
 # v0.4.8：memories 新增两列可空序号（create_seq / update_seq），属向后兼容的
@@ -240,3 +242,73 @@ UNLOCK_MAX_SEGMENTS = 8
 UNLOCK_JUDGE_TEXT_CHARS = 6_000
 UNLOCK_MAX_ATTEMPTS = 3
 UNLOCK_STALE_RUN_SECONDS = 600
+
+# ---------- v1.3.3 配置项瘦身：代码内置固定常量 ----------
+# 以下键已从 _conf_schema.json 与 Web 设置页移除，运行期不再读取旧配置中的
+# 残留值，统一使用这里的常量，保持原有默认运行行为。
+INJECT_IN_GROUP = False
+LEARN_IN_GROUP = False
+FREE_PLAY_MODE = "off"
+REPLY_CHAR_LIMIT = 0
+
+EMBEDDING_MODEL = "qwen3-embedding:0.6b"
+EMBEDDING_DIM = 1024
+EMBEDDING_TIMEOUT = 8
+KEYWORD_FALLBACK = True
+
+EXTRACTION_MAX_RETRIES = 1
+EXTRACTION_TIMEOUT = 60
+
+TEMPORARY_TTL_HOURS = 24
+OBSERVATION_TTL_DAYS = 14
+BACKUP_KEEP = 10
+
+AUTO_UNLOCK_MIN_SCORE = 0.42
+AUTO_UNLOCK_PER_DOC = 4
+AUTO_UNLOCK_MAX_CANDIDATES = 30
+AUTO_UNLOCK_MAX_PER_RUN = 12
+AUTO_UNLOCK_MIN_OVERLAP = 0.35
+AUTO_UNLOCK_INCLUDE_EVENT_POOL = False
+AUTO_UNLOCK_JUDGE_TIMEOUT = 60
+
+SETTING_CHUNK_CHARS = 480
+SETTING_EVENT_CHAR_BUDGET = 800
+
+ALLOW_UNKNOWN_PERSONA = False
+# 身份类两键（prod_platform_ids / persona_owner_ids）：默认常量均为空串；
+# 为不破坏既有部署的 fail-closed 身份校验，Settings 属性仍会读取旧插件配置中的
+# 值（仅这两个键例外），缺省时回退到这里定义的空串常量。
+PROD_PLATFORM_IDS = ""
+PERSONA_OWNER_IDS = ""
+
+# 旧 config 残留键 -> 固定默认值常量（兼容旧代码/旧配置读取，不再写入 schema）
+LEGACY_CONFIG_DEFAULTS: dict[str, Any] = {
+    "inject_in_group": INJECT_IN_GROUP,
+    "learn_in_group": LEARN_IN_GROUP,
+    "free_play_mode": FREE_PLAY_MODE,
+    "reply_char_limit": REPLY_CHAR_LIMIT,
+    "embedding_model": EMBEDDING_MODEL,
+    "embedding_dim": EMBEDDING_DIM,
+    "embedding_timeout": EMBEDDING_TIMEOUT,
+    "keyword_fallback": KEYWORD_FALLBACK,
+    "extraction_max_retries": EXTRACTION_MAX_RETRIES,
+    "extraction_timeout": EXTRACTION_TIMEOUT,
+    "temporary_ttl_hours": TEMPORARY_TTL_HOURS,
+    "observation_ttl_days": OBSERVATION_TTL_DAYS,
+    "backup_keep": BACKUP_KEEP,
+    "auto_unlock_min_score": AUTO_UNLOCK_MIN_SCORE,
+    "auto_unlock_per_doc": AUTO_UNLOCK_PER_DOC,
+    "auto_unlock_max_candidates": AUTO_UNLOCK_MAX_CANDIDATES,
+    "auto_unlock_max_per_run": AUTO_UNLOCK_MAX_PER_RUN,
+    "auto_unlock_min_overlap": AUTO_UNLOCK_MIN_OVERLAP,
+    "auto_unlock_include_event_pool": AUTO_UNLOCK_INCLUDE_EVENT_POOL,
+    "auto_unlock_judge_timeout": AUTO_UNLOCK_JUDGE_TIMEOUT,
+    "setting_chunk_chars": SETTING_CHUNK_CHARS,
+    "setting_event_char_budget": SETTING_EVENT_CHAR_BUDGET,
+    "allow_unknown_persona": ALLOW_UNKNOWN_PERSONA,
+    "prod_platform_ids": PROD_PLATFORM_IDS,
+    "persona_owner_ids": PERSONA_OWNER_IDS,
+}
+
+# 仅这两个身份键保留旧插件配置读取兼容（空值会触发 fail-closed，破坏现有部署与 Story 联动）。
+LEGACY_IDENTITY_CONFIG_KEYS = frozenset({"prod_platform_ids", "persona_owner_ids"})

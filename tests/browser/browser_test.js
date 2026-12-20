@@ -73,8 +73,8 @@ function breakdownText(info) {
 
   // ---------- 登录 ----------
   await page.goto(BASE + '/', { waitUntil: 'networkidle' });
-  await page.locator('input[name="username"]').fill('dafeiyu');
-  await page.locator('input[name="password"]').fill(process.env.SZW_DASHBOARD_PASSWORD || 'SzwTest#2026');
+  await page.locator('input[name="username"]').fill(process.env.SZW_DASHBOARD_USER || 'admin');
+  await page.locator('input[name="password"]').fill(process.env.SZW_DASHBOARD_PASSWORD || '');
   await page.locator('button', { hasText: '登录' }).first().click();
   await page.waitForTimeout(2500);
   check('登录 AstrBot 管理面板', !page.url().includes('/auth/login'), page.url());

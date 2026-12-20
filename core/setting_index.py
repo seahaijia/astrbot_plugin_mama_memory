@@ -22,12 +22,14 @@ from .constants import (
     ANCHOR_DOC_IDS,
     AUTO_POLICY_BY_KIND,
     DIARY_RECALL_MAX_CHUNKS,
+    EMBEDDING_DIM,
     EVENT_INJECTABLE_STATUSES,
     EVENT_STATUS_CODES,
     EVENT_TRANSITIONS,
     FIXED_INJECT_DOC_IDS,
     IMPORTED_DEFAULT_POLICY,
     RETIRED_ANCHOR_DOC_IDS,
+    SETTING_CHUNK_CHARS,
 )
 from .db import Database
 from .embedding import EmbeddingError, OllamaEmbedder
@@ -474,7 +476,7 @@ class SettingIndex:
     # ---------- 统计 ----------
     def stats(self) -> dict[str, Any]:
         data = self.db.setting_stats()
-        data["vector_dim"] = int(self.settings.get("embedding_dim") or 1024)
+        data["vector_dim"] = EMBEDDING_DIM
         data["retrieval_enabled"] = bool(
             self.settings.get("setting_retrieval_enabled", True)
         )
@@ -775,7 +777,7 @@ class SettingIndex:
         """
         doc_id = doc["id"]
         content_hash_at_start = str(doc.get("content_hash") or "")
-        max_chars = int(self.settings.get("setting_chunk_chars") or 480)
+        max_chars = SETTING_CHUNK_CHARS
         pieces = split_setting_chunks(doc.get("content") or "", max_chars)
 
         # ---- 阶段 1（事务外）：切片完成；reuse 只服务向量复用（同 hash 免重
@@ -861,7 +863,7 @@ class SettingIndex:
                 content_hash=doc["content_hash"],
                 chunk_count=len(rows),
                 vector_count=vector_count,
-                dim=int(self.settings.get("embedding_dim") or 1024) if vector_count else None,
+                dim=EMBEDDING_DIM if vector_count else None,
                 status=status,
                 error=None if status == "indexed" else "部分片段缺少向量（Embedding 不可用），已降级为关键词检索",
             )
@@ -1154,7 +1156,7 @@ class SettingIndex:
         同一份正文重复出现时只嵌入一次；旧文档中同 hash 的片段向量可直接复用。
         """
         doc_id = str(doc["id"])
-        max_chars = int(self.settings.get("setting_chunk_chars") or 480)
+        max_chars = SETTING_CHUNK_CHARS
         pieces = split_setting_chunks(content, max_chars)
         if not pieces:
             raise ValueError("新内容分块结果为空")
@@ -1284,7 +1286,7 @@ class SettingIndex:
                 group_snapshot=group_snapshot,
                 n_new_by_hash=ordinal_counter,
             )
-        dim = int(self.settings.get("embedding_dim") or 1024)
+        dim = EMBEDDING_DIM
         self.db.upsert_setting_meta(
             doc_id,
             content_hash=content_hash(content),
@@ -1506,12 +1508,127 @@ class SettingIndex:
         self.invalidate()
         return {"doc_id": doc_id, "knowledge": knowledge, "changed": changed}
 
+    # ---------- v1.3.2：按会话的事件状态覆盖层 ----------
+    def _event_overlay(self, umo: str | None) -> dict[tuple[str, int], str]:
+        """取某会话的事件状态覆盖；没有覆盖的片段回退到目录（setting_chunks）状态。"""
+        if not umo:
+            return {}
+        try:
+            rows = self.db.event_state_rows(umo)
+        except Exception:  # noqa: BLE001
+            return {}
+        out: dict[tuple[str, int], str] = {}
+        for key, row in rows.items():
+            out[key] = str(row.get("status") or "")
+        return out
+
+    @staticmethod
+    def _chunk_status(chunk: dict[str, Any], overlay: dict[tuple[str, int], str]) -> str:
+        key = (str(chunk.get("doc_id") or ""), int(chunk.get("chunk_index") or -1))
+        if overlay and key in overlay:
+            return overlay[key]
+        return str(chunk.get("event_status") or "")
+
+    @staticmethod
+    def _is_done_status(status: str) -> bool:
+        return status in {"triggered", "happened", "finished"}
+
+    def progress_snapshot(self, umo: str | None = None) -> dict[str, Any]:
+        """当前会话的主线快照：最近一件已发生、下一件合法事件、是否处于锁段。"""
+        cache = self._acquire_cache()
+        if cache is None:
+            return {}
+        _ver, _gen, entries, _docs = cache
+        overlay = self._event_overlay(umo)
+        done: dict[int, str] = {}
+        pending: dict[int, str] = {}
+        for entry in entries:
+            chunk = entry["chunk"]
+            doc = entry["doc"]
+            if str(doc.get("kind") or chunk.get("doc_kind") or "") != "event_pool":
+                continue
+            seq = self.event_seq_num(str(chunk.get("heading") or ""), str(chunk.get("text") or ""))
+            if seq is None:
+                continue
+            status = self._chunk_status(chunk, overlay)
+            heading = str(chunk.get("heading") or "").strip()
+            if self._is_done_status(status):
+                prev = done.get(seq) or ""
+                # 同一编号多片段时，优先带标题的那一片
+                done[seq] = heading if (heading and not prev) else prev
+            elif status in EVENT_INJECTABLE_STATUSES:
+                if not pending.get(seq):
+                    pending[seq] = heading
+        last_seq = max(done) if done else None
+        if pending:
+            ahead = [s for s in pending if last_seq is None or s > last_seq]
+            next_seq = min(ahead) if ahead else min(pending)
+        else:
+            next_seq = None
+        _min_seq, locked = self.event_sequence_state(umo)
+        span = ""
+        if locked and next_seq is not None:
+            if 17 <= next_seq <= 23:
+                span = "18→23→隐一"
+            elif next_seq == 101:
+                span = "隐藏一（浴室危机与医院）"
+            elif next_seq == 104:
+                span = "隐藏四→五"
+            elif next_seq == 105:
+                span = "隐藏五（坦白与谈心）"
+            else:
+                span = str(next_seq)
+        return {
+            "last_seq": last_seq,
+            "last_heading": done.get(last_seq, "") if last_seq else "",
+            "next_seq": next_seq,
+            "next_heading": pending.get(next_seq, "") if next_seq else "",
+            "locked": bool(locked and span),
+            "span": span,
+            "done_count": len(done),
+        }
+
+    def force_set_event_status(
+        self,
+        umo: str,
+        doc_id: str,
+        chunk_index: int,
+        status: str,
+        *,
+        evidence: str | None = None,
+        actor: str = "manual",
+    ) -> bool:
+        """面板手动纠正：绕过状态迁移校验，但保留审计。"""
+        if status not in EVENT_STATUS_CODES:
+            raise ValueError("非法的事件状态")
+        overlay = self._event_overlay(umo)
+        rows = {int(r["chunk_index"]): r for r in self.db.setting_chunks_for(doc_id)}
+        cur = rows.get(int(chunk_index))
+        if not cur:
+            raise KeyError("片段不存在")
+        from_status = self._chunk_status(cur, overlay)
+        ok = self.db.upsert_event_state(
+            umo, doc_id, int(chunk_index), status, evidence=evidence, actor=actor
+        )
+        self.db.add_setting_knowledge_event(
+            doc_id,
+            chunk_index=int(chunk_index),
+            from_status=f"event:{from_status}",
+            to_status=f"event:{status}",
+            evidence=evidence,
+            actor=actor,
+            old_chunk_uid=cur.get("chunk_uid"),
+            new_chunk_uid=cur.get("chunk_uid"),
+        )
+        return ok
+
     def set_event_status(
         self,
         doc_id: str,
         chunk_index: int,
         status: str,
         *,
+        umo: str | None = None,
         evidence: str | None = None,
         actor: str = "user",
     ) -> bool:
@@ -1528,11 +1645,16 @@ class SettingIndex:
             current = chunks.get(int(chunk_index))
             if not current:
                 raise KeyError("片段不存在")
-            from_status = str(current.get("event_status") or "needs_review")
+            from_status = self._chunk_status(current, self._event_overlay(umo)) or "needs_review"
             allowed = EVENT_TRANSITIONS.get(from_status, ())
             if status not in allowed:
                 raise ValueError(f"不允许的状态迁移：{from_status} → {status}")
-            ok = self.db.set_event_status(doc_id, int(chunk_index), status)
+            if umo:
+                ok = self.db.upsert_event_state(
+                    umo, doc_id, int(chunk_index), status, evidence=evidence, actor=actor
+                )
+            else:
+                ok = self.db.set_event_status(doc_id, int(chunk_index), status)
             if ok:
                 self.db.add_setting_knowledge_event(
                     doc_id,
@@ -1554,6 +1676,7 @@ class SettingIndex:
         doc_id: str,
         heading: str,
         *,
+        umo: str | None = None,
         actor: str = "auto_progress",
         evidence: str | None = None,
     ) -> list[int]:
@@ -1571,16 +1694,22 @@ class SettingIndex:
         if not target_doc or not target_heading:
             return []
         changed: list[int] = []
+        overlay = self._event_overlay(umo)
         with self.db.transaction():
             chunks = self.db.setting_chunks_for(target_doc)
             for row in chunks:
                 if str(row.get("heading") or "").strip() != target_heading:
                     continue
-                current = str(row.get("event_status") or "")
+                current = self._chunk_status(row, overlay)
                 if current not in EVENT_INJECTABLE_STATUSES:
                     continue
                 idx = int(row["chunk_index"])
-                ok = self.db.set_event_status(target_doc, idx, "triggered")
+                if umo:
+                    ok = self.db.upsert_event_state(
+                        umo, target_doc, idx, "triggered", evidence=evidence, actor=actor
+                    )
+                else:
+                    ok = self.db.set_event_status(target_doc, idx, "triggered")
                 if not ok:
                     continue
                 self.db.add_setting_knowledge_event(
@@ -1598,11 +1727,12 @@ class SettingIndex:
             self.invalidate()
         return changed
 
-    def reset_event_progress(self) -> dict[str, Any]:
+    def reset_event_progress(self, umo: str | None = None) -> dict[str, Any]:
         """把事件池全部事件片段复位为初始状态，并回退所有未撤销的剧情解锁。
 
         用于「新建故事 = 彻底重开」：让主线从 01 重新开始，已触发事件不再被跳过。
         """
+        cleared = self.db.clear_event_state(umo)
         event_docs = {
             str(doc.get("id") or "")
             for doc in self.db.list_documents(include_inactive=True)
@@ -1940,13 +2070,15 @@ class SettingIndex:
                 return v
         return None
 
-    def event_sequence_state(self) -> tuple[int | None, bool]:
+    def event_sequence_state(self, umo: str | None = None) -> tuple[int | None, bool]:
         """返回 (当前最靠前未触发顺序事件编号, 是否处于连续高压主线锁定区)。"""
         cache = self._acquire_cache()
         if cache is None:
             return None, False
         _ver, _gen, entries, _docs = cache
+        overlay = self._event_overlay(umo)
         untriggered_seqs: list[int] = []
+        triggered_seqs: list[int] = []
         seq18_triggered = False
         seq101_untriggered = False
         seq104_triggered = False
@@ -1956,10 +2088,12 @@ class SettingIndex:
             doc = entry["doc"]
             if str(doc.get("kind") or chunk.get("doc_kind") or "") != "event_pool":
                 continue
-            status = chunk.get("event_status")
+            status = self._chunk_status(chunk, overlay)
             seq = self.event_seq_num(str(chunk.get("heading") or ""), str(chunk.get("text") or ""))
             if seq is None:
                 continue
+            if self._is_done_status(status):
+                triggered_seqs.append(seq)
             if seq == 18 and status == "triggered":
                 seq18_triggered = True
             if seq == 104 and status == "triggered":
@@ -1970,7 +2104,9 @@ class SettingIndex:
                     seq101_untriggered = True
                 if seq == 105:
                     seq105_untriggered = True
-        min_seq = min(untriggered_seqs) if untriggered_seqs else None
+        floor = max(triggered_seqs) if triggered_seqs else 0
+        ahead = [s for s in untriggered_seqs if s > floor]
+        min_seq = min(ahead) if ahead else (min(untriggered_seqs) if untriggered_seqs else None)
         locked = False
         if min_seq is not None and ((17 <= min_seq <= 23) or min_seq in (101, 104, 105)):
             locked = True
@@ -1980,19 +2116,20 @@ class SettingIndex:
             locked = True
         return min_seq, locked
 
-    def event_seq_statuses(self) -> dict[int, set[str]]:
+    def event_seq_statuses(self, umo: str | None = None) -> dict[int, set[str]]:
         """返回各主线编号当前的所有 event_status 集合（用于前置条件校验）。"""
         cache = self._acquire_cache()
         if cache is None:
             return {}
         _ver, _gen, entries, _docs = cache
+        overlay = self._event_overlay(umo)
         statuses: dict[int, set[str]] = {}
         for entry in entries:
             chunk = entry["chunk"]
             doc = entry["doc"]
             if str(doc.get("kind") or chunk.get("doc_kind") or "") != "event_pool":
                 continue
-            status = str(chunk.get("event_status") or "")
+            status = self._chunk_status(chunk, overlay)
             if not status:
                 continue
             seq = self.event_seq_num(str(chunk.get("heading") or ""), str(chunk.get("text") or ""))
@@ -2049,6 +2186,7 @@ class SettingIndex:
         budget: int = 800,
         max_items: int = 1,
         prefer_random: bool = False,
+        umo: str | None = None,
     ) -> list[SettingItem]:
         """v0.4.3：主动剧情推进候选（不依赖用户本轮关键词）。
 
@@ -2073,6 +2211,7 @@ class SettingIndex:
         _ver, _gen, entries, _docs = cache
         if not entries:
             return []
+        overlay = self._event_overlay(umo)
 
         excluded = exclude or set()
         sequential: list[tuple[int, str, int, SettingItem]] = []
@@ -2084,7 +2223,7 @@ class SettingIndex:
             doc = entry["doc"]
             if str(doc.get("kind") or chunk.get("doc_kind") or "") != "event_pool":
                 continue
-            status = chunk.get("event_status")
+            status = self._chunk_status(chunk, overlay)
             if status not in EVENT_INJECTABLE_STATUSES:
                 continue
             if resolve_chunk_knowledge(doc, chunk) != "known":
@@ -2148,7 +2287,7 @@ class SettingIndex:
                     for part in (head, first)
                 ):
                     break
-                if str(chunk.get("event_status") or "") not in EVENT_INJECTABLE_STATUSES:
+                if self._chunk_status(chunk, overlay) not in EVENT_INJECTABLE_STATUSES:
                     continue
                 body = strip_event_meta_lines(raw)
                 if not body:
@@ -2160,7 +2299,7 @@ class SettingIndex:
                 appended += 1
             return parts, used
 
-        seq_statuses = self.event_seq_statuses()
+        seq_statuses = self.event_seq_statuses(umo)
 
         def random_item(limit: int) -> SettingItem | None:
             eligible_random = [

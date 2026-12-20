@@ -1,4 +1,4 @@
-"""本地 Ollama BGE-M3 向量客户端。"""
+"""本地 Ollama qwen3-embedding:0.6b 向量客户端。"""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from typing import Any
 
 import aiohttp
 
+from .constants import EMBEDDING_DIM, EMBEDDING_MODEL, EMBEDDING_TIMEOUT
 from .settings import Settings
 
 EMBED_PATH = "/api/embed"
@@ -37,16 +38,16 @@ class OllamaEmbedder:
 
     @property
     def model(self) -> str:
-        return str(self.settings.get("embedding_model") or "bge-m3")
+        return EMBEDDING_MODEL
 
     @property
     def expected_dim(self) -> int:
-        return int(self.settings.get("embedding_dim") or 1024)
+        return EMBEDDING_DIM
 
     async def _get_session(self) -> aiohttp.ClientSession:
         if self._session is None or self._session.closed:
             timeout = aiohttp.ClientTimeout(
-                total=float(self.settings.get("embedding_timeout") or 8)
+                total=float(EMBEDDING_TIMEOUT)
             )
             self._session = aiohttp.ClientSession(timeout=timeout)
         return self._session
@@ -175,7 +176,7 @@ class OllamaEmbedder:
                 return [[float(x) for x in vector] for vector in vectors]
             except asyncio.TimeoutError as exc:
                 last_error = EmbeddingError(
-                    f"Ollama 请求超时（{self.settings.get('embedding_timeout')}s）",
+                    f"Ollama 请求超时（{EMBEDDING_TIMEOUT}s）",
                     code="timeout",
                 )
             except aiohttp.ClientError as exc:
@@ -201,8 +202,8 @@ class OllamaEmbedder:
         dim = len(vector)
         if dim != self.expected_dim:
             raise EmbeddingError(
-                f"BGE-M3 维度不匹配：期望 {self.expected_dim}，实际 {dim}。"
-                "请确认 Ollama 中 bge-m3 模型未被替换。",
+                f"{EMBEDDING_MODEL} 维度不匹配：期望 {self.expected_dim}，实际 {dim}。"
+                f"请确认 Ollama 中 {EMBEDDING_MODEL} 模型未被替换。",
                 code="dim_mismatch",
             )
 

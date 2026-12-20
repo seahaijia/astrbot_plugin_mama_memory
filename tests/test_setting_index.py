@@ -110,9 +110,9 @@ class SettingBase(unittest.IsolatedAsyncioTestCase):
         os.environ["SUZHIWAN_DATA_DIR"] = self.tmp.name
         self.plugin = SuzhiwanMemoryPlugin(
             FakeContext(),
-            {"owner_ids": "1035014622", "extraction_max_per_hour": 0,
-             "prod_platform_ids": "dafeiyu", "test_platform_ids": "dafeiyu2",
-             "persona_owner_ids": "1035014622"},
+            {"owner_ids": "1000000001", "extraction_max_per_hour": 0,
+             "prod_platform_ids": "prod_platform", "test_platform_ids": "test_platform",
+             "persona_owner_ids": "1000000001"},
         )
         await self.plugin.initialize()
         self.assertTrue(self.plugin._initialized)
@@ -388,10 +388,10 @@ class SettingRetrievalTest(SettingBase):
                 "confidence": 0.9,
                 "is_long_term": True,
             },
-            tenant_key="dafeiyu",
+            tenant_key="prod_platform",
         )
         result = await self.plugin.injector.build(
-            query="还记得我们第一次一起吃饭吗", umo="dafeiyu:FriendMessage:1035014622", persona_id="苏知晚"
+            query="还记得我们第一次一起吃饭吗", umo="prod_platform:FriendMessage:1000000001", persona_id="苏知晚"
         )
         self.assertIsNotNone(result.retrieval)
         self.assertTrue(result.retrieval.items)
@@ -629,10 +629,10 @@ class PageApiTest(SettingBase):
         self.index.set_document_policy(docs["relations"]["id"], policy="known")
         req = SimpleNamespace(prompt="还记得我们第一次一起吃饭吗", system_prompt="BASE")
         event = SimpleNamespace(
-            unified_msg_origin="dafeiyu:FriendMessage:1035014622",
+            unified_msg_origin="prod_platform:FriendMessage:1000000001",
             message_str="还记得我们第一次一起吃饭吗",
             message_obj=SimpleNamespace(message_id="m1"),
-            get_sender_id=lambda: "1035014622",
+            get_sender_id=lambda: "1000000001",
             get_sender_name=lambda: "伽伽",
             get_group_id=lambda: "",
             get_extra=lambda key, default=None: "苏知晚" if key == "_trace_persona_id" else default,

@@ -43,10 +43,10 @@ class FakeEvent:
         message_id="m1",
         *,
         persona="苏知晚",
-        sender="1035014622",
+        sender="1000000001",
         group="",
     ):
-        self.unified_msg_origin = f"dafeiyu:FriendMessage:{sender}"
+        self.unified_msg_origin = f"prod_platform:FriendMessage:{sender}"
         self.message_str = text
         self.message_obj = SimpleNamespace(message_id=message_id)
         self.persona = persona
@@ -102,10 +102,10 @@ class PrefixCacheV049Test(unittest.IsolatedAsyncioTestCase):
         self.plugin = SuzhiwanMemoryPlugin(
             FakeContext(),
             {
-                "owner_ids": "1035014622",
-                "prod_platform_ids": "dafeiyu",
-                "test_platform_ids": "dafeiyu2",
-                "persona_owner_ids": "1035014622",
+                "owner_ids": "1000000001",
+                "prod_platform_ids": "prod_platform",
+                "test_platform_ids": "test_platform",
+                "persona_owner_ids": "1000000001",
                 "extraction_enabled": False,
                 "prefix_cache_mode": True,
             },
@@ -160,7 +160,7 @@ class PrefixCacheV049Test(unittest.IsolatedAsyncioTestCase):
                 "confidence": 0.9,
                 "is_long_term": True,
             },
-            tenant_key="dafeiyu",
+            tenant_key="prod_platform",
         )
 
         class BrokenTextPart:
@@ -199,7 +199,7 @@ class PrefixCacheV049Test(unittest.IsolatedAsyncioTestCase):
                 "confidence": 0.9,
                 "is_long_term": True,
             },
-            tenant_key="dafeiyu",
+            tenant_key="prod_platform",
         )
         req = SimpleNamespace(
             prompt="好冷",
@@ -249,7 +249,7 @@ class PrefixCacheV049Test(unittest.IsolatedAsyncioTestCase):
 
     async def test_simulated_20_turn_payload_prefix_consistency(self):
         """[模拟测试] 20 轮连续会话（每轮改记忆与剧情状态）的模拟载荷前缀一致性校验。"""
-        umo = "dafeiyu:FriendMessage:1035014622"
+        umo = "prod_platform:FriendMessage:1000000001"
         persona_id = "苏知晚"
         history = []
         prev_messages = None
@@ -266,7 +266,7 @@ class PrefixCacheV049Test(unittest.IsolatedAsyncioTestCase):
                     "confidence": 0.9,
                     "is_long_term": True,
                 },
-                tenant_key="dafeiyu",
+                tenant_key="prod_platform",
             )
             self.plugin.db.upsert_session_state(
                 umo,
@@ -320,8 +320,8 @@ class RealAstrBotIntegrationV049Test(unittest.IsolatedAsyncioTestCase):
         os.environ["SUZHIWAN_DATA_DIR"] = self.tmp.name
         self.plugin = SuzhiwanMemoryPlugin(
             FakeContext(),
-            {"owner_ids": "1035014622", "prod_platform_ids": "dafeiyu",
-             "test_platform_ids": "dafeiyu2", "persona_owner_ids": "1035014622",
+            {"owner_ids": "1000000001", "prod_platform_ids": "prod_platform",
+             "test_platform_ids": "test_platform", "persona_owner_ids": "1000000001",
              "extraction_enabled": False, "prefix_cache_mode": True},
         )
         await self.plugin.initialize()

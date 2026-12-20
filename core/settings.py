@@ -13,17 +13,19 @@ import os
 from pathlib import Path
 from typing import Any
 
+from .constants import (
+    LEGACY_CONFIG_DEFAULTS,
+    PERSONA_OWNER_IDS,
+    PROD_PLATFORM_IDS,
+)
 from .paths import atomic_write_text
 
 DEFAULTS: dict[str, Any] = {
     "enabled": True,
-    "owner_ids": "1035014622",
+    "owner_ids": "",
     "scope_mode": "owner",  # owner | persona | owner_and_persona | all
     "persona_filter_enabled": True,
     "persona_id": "苏知晚",
-    "allow_unknown_persona": False,
-    "inject_in_group": False,
-    "learn_in_group": False,
     "max_memories": 6,
     "min_score": 0.48,
     "memory_char_budget": 900,
@@ -36,21 +38,12 @@ DEFAULTS: dict[str, Any] = {
     "setting_top_k": 3,
     "setting_min_score": 0.42,
     "setting_retrieval_char_budget": 900,
-    "setting_event_char_budget": 800,
     "proactive_event_enabled": True,
     "proactive_cooldown_turns": 2,
     # v0.4.7：每 N 次主动注入里留一次给随机事件，避免顺序事件长期把随机事件挤掉。
     "proactive_random_every": 3,
-    "setting_chunk_chars": 480,
     # v0.4.0：剧情结束后的自动解锁（只把 gated 片段写成显式 known）
     "auto_unlock_enabled": True,
-    "auto_unlock_min_score": 0.42,
-    "auto_unlock_per_doc": 4,
-    "auto_unlock_max_candidates": 30,
-    "auto_unlock_max_per_run": 12,
-    "auto_unlock_min_overlap": 0.35,
-    "auto_unlock_include_event_pool": False,
-    "auto_unlock_judge_timeout": 60,
     "dedupe_existing_persona": True,
     "prefix_cache_mode": True,
     # v0.4.7：默认关闭自动提取，用户明确开启后才调用后台模型。
@@ -60,21 +53,8 @@ DEFAULTS: dict[str, Any] = {
     "extraction_min_interval": 600,
     "extraction_max_per_hour": 6,
     "extraction_batch_size": 5,
-    "extraction_max_retries": 1,
-    "extraction_timeout": 60,
     "embedding_url": "http://127.0.0.1:11434",
-    "embedding_model": "bge-m3",
-    "embedding_dim": 1024,
-    "embedding_timeout": 8,
-    "keyword_fallback": True,
-    "temporary_ttl_hours": 24,
-    "observation_ttl_days": 14,
-    "backup_keep": 10,
     "format_guard": True,
-    # v0.4.12：每轮回复整条字数上限（含（）内动作与台词），0 = 不注入字数约束。
-    "reply_char_limit": 0,
-    # v0.4.12：本轮无事件时的「临场自由空间」强度：default | weak | off。
-    "free_play_mode": "default",
     "debug": False,
     # ---------- P1-0：身份与 TEST 隔离 ----------
     # 历史 tenant_key='' 数据的唯一可读平台；空 = 无人可读（fail-closed）。
@@ -102,42 +82,22 @@ _INT_KEYS = {
     "extraction_min_interval",
     "extraction_max_per_hour",
     "extraction_batch_size",
-    "extraction_max_retries",
-    "extraction_timeout",
     "proactive_cooldown_turns",
     "proactive_random_every",
-    "reply_char_limit",
-    "embedding_dim",
-    "embedding_timeout",
-    "temporary_ttl_hours",
-    "observation_ttl_days",
-    "backup_keep",
     "setting_top_k",
     "setting_retrieval_char_budget",
-    "setting_event_char_budget",
-    "setting_chunk_chars",
-    "auto_unlock_per_doc",
-    "auto_unlock_max_candidates",
-    "auto_unlock_max_per_run",
-    "auto_unlock_judge_timeout",
     "diary_interval_turns",
 }
 _FLOAT_KEYS = {
     "min_score",
     "setting_min_score",
-    "auto_unlock_min_score",
-    "auto_unlock_min_overlap",
 }
 _BOOL_KEYS = {
     "enabled",
     "persona_filter_enabled",
-    "allow_unknown_persona",
-    "inject_in_group",
-    "learn_in_group",
     "dedupe_existing_persona",
     "prefix_cache_mode",
     "extraction_enabled",
-    "keyword_fallback",
     "format_guard",
     "debug",
     "test_persona_read",
@@ -145,16 +105,13 @@ _BOOL_KEYS = {
     "setting_retrieval_enabled",
     "proactive_event_enabled",
     "auto_unlock_enabled",
-    "auto_unlock_include_event_pool",
 }
 _STR_KEYS = {
     "owner_ids",
     "scope_mode",
     "persona_id",
     "embedding_url",
-    "embedding_model",
     "extraction_provider_id",
-    "free_play_mode",
 }
 
 
@@ -188,6 +145,7 @@ class Settings:
                 self._defaults[key] = spec["default"]
         self._config_mtime: tuple[int, int] | None = None
         self._values: dict[str, Any] = {}
+        self._migrate_identity_values()
         self.reload()
 
     # ---------- 读取插件配置 ----------
@@ -212,6 +170,44 @@ class Settings:
             return (int(st.st_mtime_ns), int(st.st_size))
         except OSError:
             return None
+
+    # ---------- v1.3.3+/1.3.4：身份两键的插件私有存储 ----------
+    # prod_platform_ids / persona_owner_ids 已从 _conf_schema.json 移除；
+    # AstrBot 保存插件配置时会按 schema 剔除未知键，因此首次升级时把旧配置中的
+    # 非空值固化到插件数据目录 identity.json，避免身份配置丢失触发 fail-closed。
+    def _identity_path(self) -> Path:
+        return self.data_dir / "identity.json"
+
+    def _migrate_identity_values(self) -> None:
+        path = self._identity_path()
+        if path.exists():
+            return
+        conf = self._read_plugin_config()
+        data: dict[str, str] = {}
+        for key in ("prod_platform_ids", "persona_owner_ids"):
+            val = str(conf.get(key, "") or "").strip()
+            if val:
+                data[key] = val
+        if data:
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                atomic_write_text(path, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+            except Exception:
+                pass
+
+    def _identity_value(self, key: str, default: str) -> str:
+        val = self.config_value(key, None)
+        if val is not None and str(val).strip():
+            return str(val).strip()
+        try:
+            raw = json.loads(self._identity_path().read_text(encoding="utf-8-sig"))
+            if isinstance(raw, dict):
+                stored = raw.get(key)
+                if stored is not None and str(stored).strip():
+                    return str(stored).strip()
+        except Exception:
+            pass
+        return str(default or "")
 
     def _refresh_if_config_changed(self) -> None:
         """AstrBot 配置面板改动落盘后，无需重启即可反映到运行中的设置。"""
@@ -249,6 +245,13 @@ class Settings:
 
     def get(self, key: str, default: Any = None) -> Any:
         self._refresh_if_config_changed()
+        # v1.3.3：被瘦身移除的键一律返回代码内置固定常量，旧配置残留值不再生效。
+        if key in LEGACY_CONFIG_DEFAULTS:
+            if key == "prod_platform_ids":
+                return self.prod_platform_ids
+            if key == "persona_owner_ids":
+                return self.persona_owner_ids
+            return LEGACY_CONFIG_DEFAULTS[key]
         if key in self._values:
             return self._values[key]
         return self._defaults.get(key, DEFAULTS.get(key, default))
@@ -277,7 +280,9 @@ class Settings:
 
     @property
     def prod_platform_ids(self) -> str:
-        return str(self.config_value("prod_platform_ids", "") or "")
+        # v1.3.3/1.3.4：已从 schema/设置页隐藏；优先旧插件配置，其次 identity.json，
+        # 缺省回退内置常量 ""，避免部署值被 AstrBot 保存配置时剔除后触发 fail-closed。
+        return self._identity_value("prod_platform_ids", PROD_PLATFORM_IDS)
 
     @property
     def test_platform_ids(self) -> str:
@@ -285,7 +290,7 @@ class Settings:
 
     @property
     def persona_owner_ids(self) -> str:
-        return str(self.config_value("persona_owner_ids", "") or "")
+        return self._identity_value("persona_owner_ids", PERSONA_OWNER_IDS)
 
     @property
     def tenant_self_ids(self) -> Any:

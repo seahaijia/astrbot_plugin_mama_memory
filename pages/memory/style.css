@@ -869,8 +869,8 @@ body {
 .btn:focus-visible { outline: none; box-shadow: var(--ring); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .btn.primary:hover { background: var(--accent); filter: brightness(1.08); color: var(--accent-ink); box-shadow: var(--shadow-sm); }
-.btn.ghost { background: transparent; border-color: transparent; color: var(--muted); }
-.btn.ghost:hover { background: var(--panel-3); border-color: transparent; color: var(--text); }
+.btn.ghost { background: transparent; border-color: var(--line); color: var(--muted); }
+.btn.ghost:hover { background: var(--panel-3); border-color: var(--accent-line); color: var(--text); }
 .btn.danger { color: var(--bad); border-color: var(--bad-line); background: var(--bad-soft); }
 .btn.danger:hover { background: var(--bad); color: #fff; border-color: var(--bad); }
 .btn.small { min-height: var(--ctl-h-sm); padding: 0 10px; font-size: var(--fs-12); border-radius: var(--r-sm); }
@@ -1003,6 +1003,13 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .empty-state .icon { width: 28px; height: 28px; color: var(--faint); }
 .empty-title { font-size: var(--fs-14); font-weight: var(--fw-600); color: var(--text-2); }
 .empty-desc { font-size: var(--fs-12); color: var(--muted); }
+
+/* 修正：筛选栏搜索框在多项筛选控件同一行时被 flex 压缩到只剩内边距宽 */
+.filters .input.grow, .filters .input.grow:focus {
+  flex: 1 1 260px;
+  min-width: 220px;
+  max-width: none;
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }

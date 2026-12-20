@@ -289,7 +289,7 @@ class StoreRewriteTest(unittest.IsolatedAsyncioTestCase):
             prefix="szw_v048fix_store_", ignore_cleanup_errors=True
         )
         os.environ["SUZHIWAN_DATA_DIR"] = self.tmp.name
-        self.plugin = SuzhiwanMemoryPlugin(_FakeContext(), {"owner_ids": "0", "prod_platform_ids": "dafeiyu", "test_platform_ids": "dafeiyu2", "extraction_max_per_hour": 0})
+        self.plugin = SuzhiwanMemoryPlugin(_FakeContext(), {"owner_ids": "0", "prod_platform_ids": "prod_platform", "test_platform_ids": "test_platform", "extraction_max_per_hour": 0})
         await self.plugin.initialize()
         if self.plugin._setting_task is not None:
             await self.plugin._setting_task
@@ -302,7 +302,7 @@ class StoreRewriteTest(unittest.IsolatedAsyncioTestCase):
     async def test_store_saving_identical_fields_does_not_bump(self) -> None:
         memory, _ = await self.store.create(
             {"content": "伽伽睡前要喝一杯温牛奶。", "category": "habit", "subject": "gaga"},
-            tenant_key="dafeiyu",
+            tenant_key="prod_platform",
         )
         base_create, base_update = memory["create_seq"], memory["update_seq"]
         after = await self.store.update(
@@ -315,7 +315,7 @@ class StoreRewriteTest(unittest.IsolatedAsyncioTestCase):
                 "review_status": memory["review_status"],
             },
             reindex=False,
-            tenant_key="dafeiyu",
+            tenant_key="prod_platform",
         )
         self.assertEqual(after["create_seq"], base_create)
         self.assertEqual(after["update_seq"], base_update)
@@ -323,11 +323,11 @@ class StoreRewriteTest(unittest.IsolatedAsyncioTestCase):
     async def test_store_real_edit_bumps_once(self) -> None:
         memory, _ = await self.store.create(
             {"content": "伽伽喜欢在阳台上晒太阳。", "category": "habit", "subject": "gaga"},
-            tenant_key="dafeiyu",
+            tenant_key="prod_platform",
         )
         base = memory["update_seq"]
         after = await self.store.update(
-            memory["id"], {"content": "伽伽喜欢在阳台的躺椅上晒太阳。"}, reindex=False, tenant_key="dafeiyu"
+            memory["id"], {"content": "伽伽喜欢在阳台的躺椅上晒太阳。"}, reindex=False, tenant_key="prod_platform"
         )
         self.assertEqual(after["create_seq"], memory["create_seq"])
         self.assertEqual(after["update_seq"], base + 1)

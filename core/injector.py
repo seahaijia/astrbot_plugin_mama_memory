@@ -15,9 +15,12 @@ from .constants import (
     CORE_END,
     DIARY_RECALL_MAX_CHUNKS,
     EVENT_INJECTABLE_STATUSES,
+    FREE_PLAY_MODE,
     KNOWN_STATUSES,
     MEM_BEGIN,
     MEM_END,
+    REPLY_CHAR_LIMIT,
+    SETTING_EVENT_CHAR_BUDGET,
     SUBJECT_LABELS,
 )
 from .db import Database
@@ -39,6 +42,21 @@ from .textutil import (
 UNKNOWN_EVENT_LABEL = "未知事件"
 # v0.4.16：冷却期内「下一件」不再显示未知事件，明确提示冷却中。
 COOLDOWN_EVENT_LABEL = "冷却中"
+
+
+def _stage_from_seq(seq) -> str:
+    """事件序号 → 阶段名（初期 / 封闭期 / 缓和期）；无序号返回空串。"""
+    if seq is None:
+        return ""
+    try:
+        n = int(seq)
+    except (TypeError, ValueError):
+        return ""
+    if n < 101:
+        return "初期"
+    if n < 104:
+        return "封闭期"
+    return "缓和期"
 
 
 @dataclass
@@ -155,7 +173,7 @@ class Injector:
                 "- 不替伽伽说话、不决定伽伽的动作、不补写伽伽的心理；玩家写在（）内的内容苏知晚绝对听不见、看不见。",
             ]
             # v0.4.12：把每轮字数上限写进最靠近模型的固定提醒；0 = 不注入该条。
-            reply_limit = int(self.settings.get("reply_char_limit") or 0)
+            reply_limit = REPLY_CHAR_LIMIT
             if reply_limit > 0:
                 guard_lines.append(
                     f"- 篇幅（硬性）：整条回复连（）内动作与全部台词合计不超过 {reply_limit} 字；"
@@ -172,7 +190,7 @@ class Injector:
         setting_text = ""
         mainline_locked_now = False
         proactive_enabled = bool(self.settings.get("proactive_event_enabled", True))
-        event_budget = int(self.settings.get("setting_event_char_budget") or 800)
+        event_budget = SETTING_EVENT_CHAR_BUDGET
         pace_key = (umo or "", persona_id or "")
         pace = self._pacing_state.setdefault(
             pace_key, {"turn": 0, "last_event_turn": 0, "event_count": 0}
@@ -202,7 +220,7 @@ class Injector:
                 )
                 pace["turn"] += 1
                 if proactive_enabled:
-                    min_seq, mainline_locked_now = self.setting_index.event_sequence_state()
+                    min_seq, mainline_locked_now = self.setting_index.event_sequence_state(umo)
                     # v0.4.7：0 是合法配置（每轮都可推），不能再被 `or 2` 改成 2。
                     raw_cooldown = self.settings.get("proactive_cooldown_turns")
                     cooldown = 2 if raw_cooldown is None else max(0, int(raw_cooldown))
@@ -230,6 +248,7 @@ class Injector:
                             budget=event_budget,
                             max_items=1,
                             prefer_random=prefer_random,
+                            umo=umo,
                         )
                     event_logs = self._collect_event_block(
                         setting_result,
@@ -239,6 +258,7 @@ class Injector:
                         mainline_locked_now=mainline_locked_now,
                         in_cooldown=in_cooldown,
                         max_events=1,
+                        umo=umo,
                     )
                     if any(entry.get("injected") for entry in event_logs):
                         pace["last_event_turn"] = pace["turn"]
@@ -278,9 +298,7 @@ class Injector:
         if event_text:
             mem_parts.append(event_text)
         elif proactive_enabled and setting_result is not None and (not mainline_locked_now):
-            free_play_mode = str(self.settings.get("free_play_mode") or "default").strip().lower()
-            if free_play_mode not in ("default", "weak", "off"):
-                free_play_mode = "default"
+            free_play_mode = str(FREE_PLAY_MODE).strip().lower()
             if free_play_mode == "default":
                 mem_parts.append(
                     "## 临场自由空间（本轮不推事件池，允许制造小意外）\n"
@@ -323,7 +341,7 @@ class Injector:
             max(1000, int(self.settings.get("core_char_budget") or 12000) + 2500),
         )
         setting_ret_budget = int(self.settings.get("setting_retrieval_char_budget") or 900)
-        setting_evt_budget = int(self.settings.get("setting_event_char_budget") or 800)
+        setting_evt_budget = SETTING_EVENT_CHAR_BUDGET
         memory_text = truncate_text(
             "\n\n".join(mem_parts),
             memory_budget + history_budget + setting_ret_budget + setting_evt_budget + 600,
@@ -444,6 +462,7 @@ class Injector:
         mainline_locked_now: bool = False,
         in_cooldown: bool = False,
         max_events: int = 1,
+        umo: str = "",
     ) -> list[dict[str, Any]]:
         logs: list[dict[str, Any]] = []
         used = 0
@@ -461,7 +480,7 @@ class Injector:
             )
             for it in proactive_list
         )
-        seq_statuses = self.setting_index.event_seq_statuses() if self.setting_index is not None else {}
+        seq_statuses = self.setting_index.event_seq_statuses(umo) if self.setting_index is not None else {}
         # 优先放主动顺序事件，再补充高相关检索事件，确保每轮最多 1 个且不抢跑
         combined = proactive_list + list(result.items)
         for item in combined:
@@ -632,17 +651,24 @@ class Injector:
         mainline_locked_now: bool,
         pace: dict[str, Any],
         event_budget: int,
+        umo: str = "",
     ) -> str:
-        """下一轮事件候选预告（只调用纯读取的 proactive_events，不产生副作用）。"""
+        """下一件合法事件（锁段内只看段内下一件；无锁段才回退到随机候选）。"""
         if not proactive_enabled or not retrieval_active or self.setting_index is None:
             return UNKNOWN_EVENT_LABEL
+        try:
+            snap = self.setting_index.progress_snapshot(umo) if umo else {}
+            if snap.get("next_heading"):
+                return self._event_label(str(snap["next_heading"]))
+        except Exception:  # noqa: BLE001
+            pass
         try:
             raw_cd = self.settings.get("proactive_cooldown_turns")
             cooldown = 2 if raw_cd is None else max(0, int(raw_cd))
             next_turn = int(pace.get("turn", 0)) + 1
             last_turn = int(pace.get("last_event_turn", 0) or 0)
             turns_since = next_turn - last_turn if last_turn > 0 else 999
-            _min_seq, locked_now = self.setting_index.event_sequence_state()
+            _min_seq, locked_now = self.setting_index.event_sequence_state(umo)
             in_cd_next = (not locked_now) and cooldown > 0 and turns_since < cooldown
             if in_cd_next:
                 return COOLDOWN_EVENT_LABEL
@@ -655,6 +681,7 @@ class Injector:
                 budget=event_budget,
                 max_items=1,
                 prefer_random=prefer_random,
+                umo=umo or None,
             )
             if not picked:
                 return UNKNOWN_EVENT_LABEL
@@ -684,51 +711,53 @@ class Injector:
         if self.db is None or not umo:
             return
         try:
+            # v1.3.2：三格只反映「真实发生」，注入候选另存为 candidate，不再冒充「现在」。
             injected = [entry for entry in event_logs if entry.get("injected")]
+            candidate = ""
             if injected:
                 first = injected[0]
-                now_label = self._event_label(
+                candidate = self._event_label(
                     first.get("heading") or "",
                     first.get("text") or "",
                     first.get("doc_title") or "",
                 )
+            snap: dict[str, Any] = {}
+            if self.setting_index is not None:
+                try:
+                    snap = self.setting_index.progress_snapshot(umo)
+                except Exception:  # noqa: BLE001
+                    snap = {}
+            last_heading = str(snap.get("last_heading") or "").strip()
+            next_heading = str(snap.get("next_heading") or "").strip()
+            last_label = self._event_label(last_heading) if last_heading else "—"
+            next_label = self._event_label(next_heading) if next_heading else ""
+            span = str(snap.get("span") or "")
+            locked = bool(snap.get("locked"))
+            if locked and span:
+                now_text = f"锁段：{span}（下一件 {snap.get('next_seq')}）"
+            elif last_label != "—":
+                now_text = f"自由推进（已到 {snap.get('last_seq')}）"
             else:
-                now_label = UNKNOWN_EVENT_LABEL
-            # v1.2.4：注入只是候选，不在这里推进状态；由回复后的模型复核确认实际发生才标记 triggered。
-            # v0.4.16：上一件 = 最近一次真实注入的事件（持久保存 last_event），
-            # 连续自由发挥的轮次不会把它覆盖成未知事件。
-            prev_named = ""
-            try:
-                existing = self.db.get_session_state(umo) or {}
-                raw_progress = existing.get("progress_json")
-                if raw_progress:
-                    prev_doc = json.loads(raw_progress)
-                    if isinstance(prev_doc, dict):
-                        prev_named = str(prev_doc.get("last_event") or "").strip()
-                        if not prev_named:
-                            # 兼容 v0.4.13—v0.4.15 的旧记录：只有 last/now，没有 last_event。
-                            prev_now = str(prev_doc.get("now") or "").strip()
-                            prev_last = str(prev_doc.get("last") or "").strip()
-                            if prev_now and prev_now != UNKNOWN_EVENT_LABEL:
-                                prev_named = prev_now
-                            elif prev_last and prev_last not in ("—", UNKNOWN_EVENT_LABEL):
-                                prev_named = prev_last
-            except Exception:  # noqa: BLE001
-                prev_named = ""
-            last_label = prev_named or "—"
-            last_event = now_label if now_label != UNKNOWN_EVENT_LABEL else prev_named
-            next_label = self._peek_next_event_label(
-                proactive_enabled=proactive_enabled,
-                retrieval_active=retrieval_active,
-                mainline_locked_now=mainline_locked_now,
-                pace=pace,
-                event_budget=event_budget,
-            )
+                now_text = UNKNOWN_EVENT_LABEL
+            if not next_label:
+                next_label = self._peek_next_event_label(
+                    proactive_enabled=proactive_enabled,
+                    retrieval_active=retrieval_active,
+                    mainline_locked_now=mainline_locked_now,
+                    pace=pace,
+                    event_budget=event_budget,
+                    umo=umo,
+                )
             payload = {
                 "last": last_label,
-                "now": now_label,
-                "next": next_label,
-                "last_event": last_event,
+                "now": now_text,
+                "next": next_label or UNKNOWN_EVENT_LABEL,
+                "candidate": candidate,
+                "lock": span if locked else "",
+                "last_event": last_label if last_label != "—" else "",
+                "last_seq": snap.get("last_seq"),
+                "next_seq": snap.get("next_seq"),
+                "stage": _stage_from_seq(snap.get("last_seq")),
                 "updated_at": now_iso(),
             }
             self.db.upsert_session_state(

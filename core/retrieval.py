@@ -1,4 +1,4 @@
-"""混合检索：BGE-M3 向量 + 关键词辅助 + 去重排序。"""
+"""混合检索：嵌入向量（qwen3-embedding:0.6b）+ 关键词辅助 + 去重排序。"""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from typing import Any
 
 import numpy as np
 
+from .constants import KEYWORD_FALLBACK
 from .db import Database
 from .embedding import EmbeddingError, OllamaEmbedder
 from .settings import Settings
@@ -175,7 +176,7 @@ class Retriever:
         except Exception as exc:  # noqa: BLE001
             embedding_reason = f"unexpected: {type(exc).__name__}: {exc}"
 
-        if query_vector is None and not self.settings.get("keyword_fallback", True):
+        if query_vector is None and not KEYWORD_FALLBACK:
             return RetrievalResult(
                 status="unavailable",
                 reason=embedding_reason or "embedding_unavailable",

@@ -168,9 +168,9 @@ class PolicyBase(unittest.IsolatedAsyncioTestCase):
         os.environ["SUZHIWAN_DATA_DIR"] = self.tmp.name
         self.plugin = SuzhiwanMemoryPlugin(
             FakeContext(),
-            {"owner_ids": "1035014622", "extraction_max_per_hour": 0,
-             "prod_platform_ids": "dafeiyu", "test_platform_ids": "dafeiyu2",
-             "persona_owner_ids": "1035014622"},
+            {"owner_ids": "1000000001", "extraction_max_per_hour": 0,
+             "prod_platform_ids": "prod_platform", "test_platform_ids": "test_platform",
+             "persona_owner_ids": "1000000001"},
         )
         await self.plugin.initialize()
         self.assertTrue(self.plugin._initialized)
@@ -522,7 +522,7 @@ class MigrationCompletenessTest(PolicyBase):
                 "confidence": 0.9,
                 "is_long_term": True,
             },
-            tenant_key="dafeiyu",
+            tenant_key="prod_platform",
         )
         db_path = self.plugin.db.path
         await self.plugin.terminate()
@@ -575,9 +575,9 @@ class MigrationCompletenessTest(PolicyBase):
         os.environ["SUZHIWAN_DATA_DIR"] = self.tmp.name
         plugin2 = SuzhiwanMemoryPlugin(
             FakeContext(),
-            {"owner_ids": "1035014622", "extraction_max_per_hour": 0,
-             "prod_platform_ids": "dafeiyu", "test_platform_ids": "dafeiyu2",
-             "persona_owner_ids": "1035014622"},
+            {"owner_ids": "1000000001", "extraction_max_per_hour": 0,
+             "prod_platform_ids": "prod_platform", "test_platform_ids": "test_platform",
+             "persona_owner_ids": "1000000001"},
         )
         await plugin2.initialize()
         try:
@@ -783,7 +783,7 @@ class DegradedPermissionTest(unittest.IsolatedAsyncioTestCase):
             plugin = SuzhiwanMemoryPlugin(
                 FakeContext(),
                 {
-                    "owner_ids": "1035014622",
+                    "owner_ids": "1000000001",
                     "embedding_url": "http://127.0.0.1:9",
                     "embedding_timeout": 1,
                     "min_score": 0.1,

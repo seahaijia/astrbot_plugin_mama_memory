@@ -30,7 +30,7 @@ class V0412FixesTest(unittest.IsolatedAsyncioTestCase):
         os.environ["SUZHIWAN_DATA_DIR"] = self.tmp.name
         self.plugin = SuzhiwanMemoryPlugin(
             FakeContext(),
-            {"owner_ids": "1035014622"},
+            {"owner_ids": "1000000001"},
         )
         await self.plugin.initialize()
         if self.plugin._setting_task is not None:

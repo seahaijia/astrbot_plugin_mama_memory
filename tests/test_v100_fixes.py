@@ -42,7 +42,7 @@ class TestV100(unittest.TestCase):
         self.assertIsNotNone(cb.validate(handle))
 
         principal = resolve_principal(
-            "dafeiyu:FriendMessage:1035014622",
+            "prod_platform:FriendMessage:1000000001",
             prod_platform_ids="",
             test_platform_ids="",
             persona_owner_ids="",

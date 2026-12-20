@@ -80,7 +80,7 @@ class TestV111Interface(unittest.TestCase):
 
             settings = settings_mod.Settings(
                 Path(tmp),
-                {"prod_platform_ids": "dafeiyu", "persona_owner_ids": "1035014622"},
+                {"prod_platform_ids": "prod_platform", "persona_owner_ids": "1000000001"},
             )
             boundary = types.SimpleNamespace(
                 validate=lambda h: {
@@ -107,7 +107,7 @@ class TestV111Interface(unittest.TestCase):
             )
             svc = service_mod.MemoryService(dummy_plugin, handle="story_handle_1")
 
-            # Web-UI context (no active QQ event, prod_platform_ids="dafeiyu")
+            # Web-UI context (no active QQ event, prod_platform_ids="prod_platform")
             ping_res = svc.ping("story_handle_1")
             self.assertEqual(ping_res["code"], "OK")
 

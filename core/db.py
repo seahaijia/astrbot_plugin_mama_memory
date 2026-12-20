@@ -1272,6 +1272,83 @@ class Database:
                 self.bump_setting_cache_generation()
             return changed
 
+    # ---------- v1.3.2：事件状态按会话隔离（per-umo 覆盖层） ----------
+    def _ensure_event_state(self) -> None:
+        if getattr(self, "_event_state_ready", False):
+            return
+        with self._lock, self._write():
+            self.conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS event_state (
+                    umo TEXT NOT NULL,
+                    doc_id TEXT NOT NULL,
+                    chunk_index INTEGER NOT NULL,
+                    status TEXT NOT NULL,
+                    evidence TEXT,
+                    actor TEXT,
+                    updated_at TEXT NOT NULL,
+                    PRIMARY KEY (umo, doc_id, chunk_index)
+                )
+                """
+            )
+            self.conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_event_state_umo ON event_state(umo, status)"
+            )
+        self._event_state_ready = True
+
+    def event_state_rows(self, umo: str) -> dict[tuple[str, int], dict[str, Any]]:
+        self._ensure_event_state()
+        with self._lock:
+            rows = self.conn.execute(
+                "SELECT doc_id, chunk_index, status, evidence, actor, updated_at "
+                "FROM event_state WHERE umo = ?",
+                (umo,),
+            ).fetchall()
+        return {(str(r["doc_id"]), int(r["chunk_index"])): dict(r) for r in rows}
+
+    def has_event_state(self, umo: str) -> bool:
+        self._ensure_event_state()
+        with self._lock:
+            row = self.conn.execute(
+                "SELECT 1 FROM event_state WHERE umo = ? LIMIT 1", (umo,)
+            ).fetchone()
+        return row is not None
+
+    def upsert_event_state(
+        self,
+        umo: str,
+        doc_id: str,
+        chunk_index: int,
+        status: str,
+        *,
+        evidence: str | None = None,
+        actor: str = "auto_progress",
+    ) -> bool:
+        self._ensure_event_state()
+        with self._lock, self._write():
+            self.conn.execute(
+                """
+                INSERT INTO event_state (umo, doc_id, chunk_index, status, evidence, actor, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(umo, doc_id, chunk_index) DO UPDATE SET
+                    status = excluded.status,
+                    evidence = excluded.evidence,
+                    actor = excluded.actor,
+                    updated_at = excluded.updated_at
+                """,
+                (umo, doc_id, int(chunk_index), status, evidence, actor, now_iso()),
+            )
+        return True
+
+    def clear_event_state(self, umo: str | None = None) -> int:
+        self._ensure_event_state()
+        with self._lock, self._write():
+            if umo:
+                cur = self.conn.execute("DELETE FROM event_state WHERE umo = ?", (umo,))
+            else:
+                cur = self.conn.execute("DELETE FROM event_state")
+            return cur.rowcount
+
     def set_event_status(
         self, doc_id: str, chunk_index: int, status: str
     ) -> bool:

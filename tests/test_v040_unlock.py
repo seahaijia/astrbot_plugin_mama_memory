@@ -145,7 +145,7 @@ class UnlockBase(unittest.IsolatedAsyncioTestCase):
         os.environ["SUZHIWAN_DATA_DIR"] = self.tmp.name
         self.plugin = SuzhiwanMemoryPlugin(
             FakeContext(),
-            {"owner_ids": "1035014622", "extraction_max_per_hour": 0},
+            {"owner_ids": "1000000001", "extraction_max_per_hour": 0},
         )
         await self.plugin.initialize()
         self.assertTrue(self.plugin._initialized)
@@ -483,7 +483,7 @@ class RestartTest(UnlockBase):
         await self.plugin.terminate()
         self.plugin = SuzhiwanMemoryPlugin(
             FakeContext(),
-            {"owner_ids": "1035014622", "extraction_max_per_hour": 0},
+            {"owner_ids": "1000000001", "extraction_max_per_hour": 0},
         )
         await self.plugin.initialize()
         if self.plugin._setting_task is not None:

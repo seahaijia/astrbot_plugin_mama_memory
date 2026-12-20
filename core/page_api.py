@@ -13,6 +13,7 @@ from quart import request
 from .constants import (
     CATEGORY_LABELS,
     CHUNK_KNOWLEDGE_LABELS,
+    BACKUP_KEEP,
     DOC_KIND_LABELS,
     DOC_KINDS,
     DOC_POLICY_LABELS,
@@ -1418,6 +1419,7 @@ class PageAPI:
                 doc_id,
                 int(data["chunk_index"]),
                 status,
+                umo=str(data.get("umo") or "").strip() or None,
                 evidence=str(data.get("evidence") or "") or None,
             )
             return ok(
@@ -1444,10 +1446,6 @@ class PageAPI:
     async def settings_save(self):
         try:
             data = await body()
-            if "embedding_model" in data and str(data["embedding_model"]) not in ("bge-m3", "bge-m3:latest"):
-                return err("Embedding 模型必须是 bge-m3")
-            if "embedding_dim" in data and int(data["embedding_dim"]) != 1024:
-                return err("bge-m3 的向量维度必须是 1024")
             values = self.settings.update(data)
             self.retriever.invalidate()
             return ok(values)
@@ -1474,7 +1472,7 @@ class PageAPI:
             data = await body()
             item = self.plugin.backup.create(
                 str(data.get("label") or "manual"),
-                keep=int(self.settings.get("backup_keep") or 10),
+                keep=int(BACKUP_KEEP),
             )
             return ok(item)
         except Exception as exc:  # noqa: BLE001
@@ -1489,7 +1487,7 @@ class PageAPI:
             # v0.3.6（DEF-1）：restore() 内部在数据库副本替换完成后才返回；
             # 抛异常即代表恢复失败，不会走到下面的缓存失效与 ok()。
             result = self.plugin.backup.restore(
-                name, keep=int(self.settings.get("backup_keep") or 10)
+                name, keep=int(BACKUP_KEEP)
             )
             self.settings.reload()
             if self.plugin.persona_store is not None:

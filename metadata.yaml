@@ -1,8 +1,8 @@
 name: astrbot_plugin_mama_memory
 display_name: 妈妈专属记忆
 author: 伽伽
-version: "1.3.1"
-desc: 专属人格、设定、语义检索与长期生活记忆系统；核心人格每轮强制注入，记忆按角色知情权限过滤。
+version: "1.3.4"
+desc: 专属人格、设定、语义检索与长期生活记忆系统；核心人格每轮强制注入，记忆按角色知情权限过滤。1.3.4：嵌入模型从 bge-m3 切换为 qwen3-embedding:0.6b（1024 维），配合清空旧记忆与全量重建索引；保留 1.3.3 配置瘦身。
 short_desc: 独立人格与长期记忆
 category: ai_context
 astrbot_version: ">=4.29.3,<5"

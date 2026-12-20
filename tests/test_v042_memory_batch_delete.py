@@ -50,9 +50,9 @@ class BatchDeleteBase(unittest.IsolatedAsyncioTestCase):
         self.tmp = tempfile.TemporaryDirectory(prefix="szw_v042_")
         os.environ["SUZHIWAN_DATA_DIR"] = self.tmp.name
         self.plugin = SuzhiwanMemoryPlugin(
-            FakeContext(), {"owner_ids": "1035014622", "extraction_max_per_hour": 0,
-                            "prod_platform_ids": "dafeiyu", "test_platform_ids": "dafeiyu2",
-                            "persona_owner_ids": "1035014622"}
+            FakeContext(), {"owner_ids": "1000000001", "extraction_max_per_hour": 0,
+                            "prod_platform_ids": "prod_platform", "test_platform_ids": "test_platform",
+                            "persona_owner_ids": "1000000001"}
         )
         await self.plugin.initialize()
         self.assertTrue(self.plugin._initialized)
@@ -85,13 +85,13 @@ class BatchDeleteBase(unittest.IsolatedAsyncioTestCase):
                 "is_long_term": True,
             },
             index=False,
-            tenant_key="dafeiyu",
+            tenant_key="prod_platform",
         )
         return memory["id"]
 
     async def batch_delete(self, ids: Any):
         return await self.call(
-            self.plugin.page_api.memories_batch_delete, json_data={"ids": ids, "tenant_key": "dafeiyu"}
+            self.plugin.page_api.memories_batch_delete, json_data={"ids": ids, "tenant_key": "prod_platform"}
         )
 
 
@@ -126,7 +126,7 @@ class MemoryBatchDeleteTest(BatchDeleteBase):
         self.assertIn("delete", actions)
 
         restored = await self.call(
-            self.plugin.page_api.memories_restore, json_data={"id": memory_id, "tenant_key": "dafeiyu"}
+            self.plugin.page_api.memories_restore, json_data={"id": memory_id, "tenant_key": "prod_platform"}
         )
         self.assertEqual(restored["status"], "ok")
         self.assertTrue(restored["data"]["restored"])
@@ -161,7 +161,7 @@ class MemoryBatchDeleteTest(BatchDeleteBase):
 
         original_delete = self.store.delete
 
-        def flaky(memory_id, *, actor="user", tenant_key="dafeiyu"):
+        def flaky(memory_id, *, actor="user", tenant_key="prod_platform"):
             if memory_id == bad:
                 raise RuntimeError("模拟写库失败")
             return original_delete(memory_id, actor=actor, tenant_key=tenant_key)
@@ -180,12 +180,12 @@ class MemoryBatchDeleteTest(BatchDeleteBase):
     async def test_single_delete_endpoint_unchanged(self):
         memory_id = await self.seed("从不把手机带进卧室")
         first = await self.call(
-            self.plugin.page_api.memories_delete, json_data={"id": memory_id, "tenant_key": "dafeiyu"}
+            self.plugin.page_api.memories_delete, json_data={"id": memory_id, "tenant_key": "prod_platform"}
         )
         self.assertEqual(first["status"], "ok")
         self.assertTrue(first["data"]["deleted"])
         second = await self.call(
-            self.plugin.page_api.memories_delete, json_data={"id": "no-such-id", "tenant_key": "dafeiyu"}
+            self.plugin.page_api.memories_delete, json_data={"id": "no-such-id", "tenant_key": "prod_platform"}
         )
         self.assertFalse(second["data"]["deleted"])
 

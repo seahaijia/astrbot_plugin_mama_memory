@@ -13,6 +13,8 @@ from typing import Any, Awaitable, Callable
 from .constants import (
     CATEGORY_LABELS,
     CATEGORY_CODES,
+    EXTRACTION_MAX_RETRIES,
+    EXTRACTION_TIMEOUT,
     KNOWN_STATUSES,
     MAX_EXTRACTED_PER_TURN,
 )
@@ -282,11 +284,7 @@ class Extractor:
         candidates = [item.memory for item in retrieval.items][:6]
         prompt = self._build_prompt(contexts, candidates)
 
-        try:
-            max_retries = int(self.settings.get("extraction_max_retries") or 1)
-        except (TypeError, ValueError):
-            max_retries = 1
-        max_retries = max(0, min(max_retries, 2))
+        max_retries = max(0, min(int(EXTRACTION_MAX_RETRIES), 2))
 
         raw = ""
         parsed: Any = None
@@ -306,7 +304,7 @@ class Extractor:
                             "只输出 JSON，不输出解释、Markdown 或代码块。"
                         ),
                     ),
-                    timeout=float(self.settings.get("extraction_timeout") or 60),
+                    timeout=float(EXTRACTION_TIMEOUT),
                 )
                 raw = str(getattr(response, "completion_text", "") or "")
                 parsed = parse_json_loose(raw)

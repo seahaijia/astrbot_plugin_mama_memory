@@ -117,7 +117,7 @@ def parse_owner_ids(raw: Any) -> set[str]:
 
 
 def parse_tenant_self_ids(raw: Any) -> dict[str, str]:
-    """`tenant_self_ids`: {"dafeiyu": "123456"} 或 'dafeiyu=123456,dafeiyu2=654321'。"""
+    """`tenant_self_ids`: {"prod_platform": "123456"} 或 'prod_platform=123456,test_platform=654321'。"""
     if isinstance(raw, dict):
         return {str(k).strip(): str(v).strip() for k, v in raw.items() if str(k).strip()}
     result: dict[str, str] = {}
